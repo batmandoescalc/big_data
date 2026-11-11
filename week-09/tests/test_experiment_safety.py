@@ -1,6 +1,9 @@
 """Safety and evidence checks; never connect to the cluster."""
 import importlib.util
+import json
 from pathlib import Path
+import shutil
+import subprocess
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -145,6 +148,87 @@ class ExperimentSafetyTests(unittest.TestCase):
                 self.assertEqual(burst.launch(args), 1)
             external.assert_called_once_with(['yarn', 'application', '-kill', 'application_1_1'],
                                               stdin=burst.subprocess.DEVNULL, timeout=30)
+
+
+class SingleConnectionBatchTests(unittest.TestCase):
+    """A remote batch of any size uses one SSH connection and keeps each job's result apart."""
+
+    def test_script_starts_every_job_in_the_background_then_waits(self):
+        script = burst.batch_script([['hadoop', 'jar', 'a b.jar'], ['hadoop', 'jar', 'c.jar']])
+        self.assertEqual(script.count(' &'), 2)
+        self.assertIn("'a b.jar'", script)
+        self.assertIn("s/^/JOB1 /", script)
+        self.assertTrue(script.endswith('\nwait'))
+
+    @unittest.skipUnless(shutil.which('bash') and shutil.which('sed'), 'needs bash and sed')
+    def test_real_shell_tags_lines_and_reports_each_exit_status(self):
+        script = burst.batch_script([['sh', '-c', 'echo first; exit 0'],
+                                     ['sh', '-c', 'echo second >&2; exit 3']])
+        script = script.replace('source /etc/profile.d/hadoop.sh\n', '')
+        output = subprocess.run(['bash', '-c', script], text=True, capture_output=True,
+                                stdin=subprocess.DEVNULL, timeout=30).stdout
+        self.assertEqual(sorted(output.splitlines()),
+                         ['JOB0 BURST_EXIT 0', 'JOB0 first', 'JOB1 BURST_EXIT 3', 'JOB1 second'])
+
+    def test_lines_and_exit_codes_reach_the_right_job(self):
+        clients = [burst.BatchClient(None) for _ in range(2)]
+        seen, stray = [], []
+        burst.route_batch_output(iter(['Authorized uses only.\n',
+                                       'JOB1 Submitted application application_1_7\n',
+                                       'JOB0 BURST_EXIT 0\n', 'JOB1 BURST_EXIT 2\n']),
+                                 clients, lambda index, line: seen.append((index, line)), stray.append)
+        self.assertEqual(seen, [(1, 'Submitted application application_1_7\n')])
+        self.assertEqual(stray, ['Authorized uses only.\n'])
+        self.assertEqual([client.poll() for client in clients], [0, 2])
+
+    def test_dropped_connection_fails_every_unfinished_job(self):
+        clients = [burst.BatchClient(None) for _ in range(3)]
+        burst.route_batch_output(iter(['JOB0 BURST_EXIT 0\n']), clients,
+                                 lambda index, line: None, lambda line: None)
+        self.assertEqual([client.poll() for client in clients], [0, 255, 255])
+
+    def test_ten_remote_jobs_open_one_connection(self):
+        class Connection:
+            stdout = iter([f'JOB{i} Submitted application application_1_{i}\n' for i in range(10)]
+                          + [f'JOB{i} BURST_EXIT 0\n' for i in range(10)])
+            def poll(self):
+                return 0
+            def wait(self, timeout=None):
+                return 0
+
+        class ImmediateThread:
+            def __init__(self, target, args, **kwargs):
+                self.target, self.args = target, args
+            def start(self):
+                self.target(*self.args)
+            def join(self, **kwargs):
+                pass
+
+        registers = ''.join(f'{i}\t0\n' for i in range(128))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            expected = root / 'expected.json'
+            expected.write_text(json.dumps({i: 0 for i in range(128)}))
+            args = SimpleNamespace(hdfs_input='/user/alice/input', hdfs_output='/user/alice/out',
+                                   stage='ten', start_at=None, expected=expected, jobs=10,
+                                   execute=True, hosts='a,b,c,d', rm_url='unused', timeout=10,
+                                   evidence=root / 'evidence')
+            finished = {'app': dict(state='FINISHED', finalStatus='SUCCEEDED')}
+            with patch.object(burst, 'TRANSPORT', 'alice@controller'), \
+                 patch.object(burst, 'identity', return_value='alice'), \
+                 patch.object(burst, 'command_for', return_value=['fake-hadoop']), \
+                 patch.object(burst, 'exists', return_value=False), \
+                 patch.object(burst, 'run', side_effect=lambda command: registers if 'dfs' in command else '0'), \
+                 patch.object(burst, 'health', return_value={}), \
+                 patch.object(burst, 'api', side_effect=lambda base, endpoint: finished if '/' in endpoint else {}), \
+                 patch.object(burst.subprocess, 'Popen', return_value=Connection()) as popen, \
+                 patch.object(burst.threading, 'Thread', ImmediateThread):
+                self.assertEqual(burst.launch(args), 0)
+            self.assertEqual(popen.call_count, 1)
+            manifest = json.loads((root / 'evidence' / 'manifest.json').read_text())
+            self.assertEqual([job['application_id'] for job in manifest['jobs']],
+                             [f'application_1_{i}' for i in range(10)])
+            self.assertTrue(all(job['registers_match'] for job in manifest['jobs']))
 
 
 if __name__ == '__main__':

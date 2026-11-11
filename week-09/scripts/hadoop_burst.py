@@ -171,6 +171,62 @@ def prepare(args):
     print(json.dumps(manifest, indent=2))
 
 
+def batch_script(commands):
+    """One remote shell script that starts every job client at once.
+
+    A sign-in per job trips the SSH server's limit on simultaneous new
+    connections at about ten jobs.  Here one connection carries them all:
+    each client's lines come back tagged ``JOB<i> `` and its exit status as
+    ``JOB<i> BURST_EXIT <code>``.
+    """
+    lines = ['source /etc/profile.d/hadoop.sh']
+    for index, command in enumerate(commands):
+        lines.append('{ ' + shlex.join(command) + ' 2>&1; echo "BURST_EXIT $?"; } | '
+                     + f"sed -u 's/^/JOB{index} /' &")
+    lines.append('wait')
+    return '\n'.join(lines)
+
+
+class BatchClient:
+    """One job's client inside the shared SSH connection."""
+
+    def __init__(self, connection):
+        self.connection = connection
+        self.returncode = None
+
+    def poll(self):
+        return self.returncode
+
+    def terminate(self):
+        if self.connection.poll() is None:
+            self.connection.terminate()
+
+    def kill(self):
+        self.connection.kill()
+
+    def wait(self, timeout=None):
+        self.connection.wait(timeout=timeout)
+        return self.returncode
+
+
+def route_batch_output(stream, clients, on_line, stray):
+    """Send each tagged line to its job; a dropped connection fails the rest."""
+    for line in stream:
+        match = re.match(r'JOB(\d+) (.*)', line, re.S)
+        if not match or int(match[1]) >= len(clients):
+            stray(line)
+            continue
+        index, text = int(match[1]), match[2]
+        finished = re.fullmatch(r'BURST_EXIT (\d+)\s*', text)
+        if finished:
+            clients[index].returncode = int(finished[1])
+        else:
+            on_line(index, text)
+    for client in clients:
+        if client.returncode is None:
+            client.returncode = 255
+
+
 def command_for(input_path, output, name, user):
     source = (PurePosixPath(REMOTE_ROOT) if REMOTE_ROOT else ROOT) / 'week-07/scripts'
     if TRANSPORT:
@@ -250,16 +306,30 @@ def launch(args):
     seen_ids = set()
     snapshots = (args.evidence / 'observations.jsonl').open('w')
 
+    def record(row, line, log):
+        log.write(line)
+        log.flush()
+        match = re.search(r'application_\d+_\d+', line)
+        if match:
+            if 'application_id' not in row:
+                print(f'Job {row["index"]}: submitted {match[0]}', flush=True)
+            row['application_id'] = match[0]
+
     def read_log(process, row):
         with (args.evidence / f'job-{row["index"]}.log').open('w') as log:
             for line in process.stdout:
-                log.write(line)
-                log.flush()
-                match = re.search(r'application_\d+_\d+', line)
-                if match:
-                    if 'application_id' not in row:
-                        print(f'Job {row["index"]}: submitted {match[0]}', flush=True)
-                    row['application_id'] = match[0]
+                record(row, line, log)
+
+    def read_batch(connection, clients):
+        logs = [(args.evidence / f'job-{row["index"]}.log').open('w') for row in rows]
+        try:
+            with (args.evidence / 'connection.log').open('w') as stray:
+                route_batch_output(connection.stdout, clients,
+                                   lambda index, line: record(rows[index], line, logs[index]),
+                                   stray.write)
+        finally:
+            for log in logs:
+                log.close()
 
     def save():
         path = args.evidence / 'manifest.json'
@@ -273,14 +343,28 @@ def launch(args):
               f'; jobs: {len(rows)}. Waiting for the start time...', flush=True)
         while clock() < target:
             time.sleep(max(0, min(.1, target - clock())))
-        for row in rows:
-            row['submitted_epoch'] = clock()
-            process = subprocess.Popen(execution(row['command']), stdout=subprocess.PIPE,
-                                       stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True)
-            processes.append(process)
-            reader = threading.Thread(target=read_log, args=(process, row), daemon=True)
+        if TRANSPORT:
+            # One SSH connection for the whole batch, however many jobs.
+            started = clock()
+            connection = subprocess.Popen(
+                ssh_prefix() + [TRANSPORT, batch_script([row['command'] for row in rows])],
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                stdin=subprocess.DEVNULL, text=True)
+            for row in rows:
+                row['submitted_epoch'] = started
+                processes.append(BatchClient(connection))
+            reader = threading.Thread(target=read_batch, args=(connection, processes), daemon=True)
             reader.start()
             readers.append(reader)
+        else:
+            for row in rows:
+                row['submitted_epoch'] = clock()
+                process = subprocess.Popen(row['command'], stdout=subprocess.PIPE,
+                                           stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True)
+                processes.append(process)
+                reader = threading.Thread(target=read_log, args=(process, row), daemon=True)
+                reader.start()
+                readers.append(reader)
         last_health = 0
         while True:
             now = clock()
