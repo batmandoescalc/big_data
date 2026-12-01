@@ -133,6 +133,8 @@ class HadoopFMTests(unittest.TestCase):
     def test_hadoop_launcher_refuses_existing_output(self):
         launcher = (self.HADOOP / "run-fm-hadoop.sh").read_text(encoding="utf-8")
         self.assertIn("Refusing to overwrite existing HDFS output", launcher)
+        self.assertIn("yarn.app.mapreduce.am.staging-dir", launcher)
+        self.assertIn("HDFS_STAGING_DIR must be an absolute HDFS path", launcher)
 
 
 class RepeatedBenchmarkTests(unittest.TestCase):
