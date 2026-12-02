@@ -124,9 +124,9 @@ def main():
         "--workers",
         type=int,
         default=1,
-        choices=range(1, 4),
-        metavar="1-3",
-        help="parallel downloads; dumps.wikimedia.org allows 3 connections per IP",
+        choices=range(1, 9),
+        metavar="1-8",
+        help="bounded parallel downloads; default 1",
     )
     parser.add_argument("--shard-count", type=int, default=1)
     parser.add_argument("--shard-index", type=int, default=0)
