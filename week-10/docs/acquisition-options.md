@@ -181,9 +181,7 @@ runs, back to `20260601`. Rebuilding after a VM wipe must either keep the
 selected text ourselves or refetch those revids with the Action API.
 
 **Etiquette.** The dumps home page says downloads are "rate limited and capped
-at 3 connections per-IP" and the User-Agent policy is enforced. Note that
-`week-05/scripts/fetch_wikipedia.py` allows `--workers` up to 8 (default 1),
-which exceeds that cap.
+at 3 connections per-IP" and the User-Agent policy is enforced.
 
 **Changes coming.** The dumps home page says the XML dumps "are deprecated and
 will be sunset in January 2027" in favor of MediaWiki Content File Exports.

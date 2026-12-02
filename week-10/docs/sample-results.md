@@ -31,16 +31,18 @@ allows a client without contact details in its User-Agent (see
 | Articles kept | 2,059 | 3,406 |
 | Redirects skipped | 40 | 83 |
 | `articles.jsonl` bytes | 14,572,245 | 18,509,080 |
-| Reached the 25 MiB target? | No, the tree ran out | No, the depth limit stopped it |
+| Reached the 25 MiB target? | No, the depth limit stopped it | No, the depth limit stopped it |
+| Articles per depth | 283, 1,181, 471, 78, 46 | 21, 786, 2,599 |
 | Requests | 115 | 370 |
 | Wall time | 685 s | not timed in one run (see below) |
 | Average article | 7,077 bytes | 5,434 bytes |
 | Requests per MB of output | 7.9 | 20.0 |
 | `articles_sha256` | `f3d1fd60...` | `051d6685...` |
 
-Volcanoes was first run with depth 4. It ran 46 minutes and made about 460
-requests, most of them listing small depth-3 categories such as volcanoes of
-one country, and was stopped. The depth-2 run above reused that run's cached
+Volcanoes was first run with depth 4. It ran 46 minutes and was stopped.
+By then it had made about 460 requests (counted from the cache files it
+wrote): the 370 for depths 0 - 2, then about 90 listing depth-3 categories,
+which still had no end in sight. The depth-2 run above reused that run's cached
 responses, so its 370 requests are counted from the cache. At 6 seconds a
 request they take about 37 minutes (estimate from the measured pace).
 
@@ -76,7 +78,9 @@ MB of output):
 address or course URL). Rate is not the only limit:
 
 - Neither topic reached even 25 MiB inside the depth limits we set.
-  Machine learning had only 14.6 MB within 4 levels.
+  Machine learning had only 14.6 MB within 4 levels, and its deepest levels
+  added few articles (78 at depth 3, 46 at depth 4). We did not check
+  below depth 4.
 - A 1 GiB topic at these article sizes is 150,000 - 200,000 articles.
 - All of English Wikipedia as plain text is about 20.3 GB in 6.4 million
   articles (Hugging Face `wikimedia/wikipedia` 20231101.en,
