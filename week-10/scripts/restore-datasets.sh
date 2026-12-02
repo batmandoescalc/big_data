@@ -5,7 +5,8 @@
 # Defaults: week-10/manifests and data/week-10/restored.
 #
 # Each manifest is rebuilt into OUT_ROOT/<dataset_id>/ and its SHA-256 checked.
-# An existing output directory is refused, never overwritten. Needs only
+# A dataset already restored with the right SHA-256 is skipped, so a rerun
+# resumes after a failure. Any other existing output is refused. Needs only
 # Python 3.9 and HTTPS access to en.wikipedia.org; no cluster access.
 set -euo pipefail
 
@@ -22,10 +23,15 @@ if [ "${#manifests[@]}" -eq 0 ]; then
 fi
 
 for manifest in "${manifests[@]}"; do
-  dataset_id="$("$python" -c 'import json,sys; print(json.load(open(sys.argv[1]))["dataset_id"])' "$manifest")"
+  read -r dataset_id want_sha < <("$python" -c 'import json,sys; m=json.load(open(sys.argv[1])); print(m["dataset_id"], m["articles_sha256"])' "$manifest")
   out="$out_root/$dataset_id"
   if [ -e "$out" ]; then
-    echo "refusing to overwrite existing $out" >&2
+    have_sha="$(sha256sum "$out/articles.jsonl" 2>/dev/null | cut -d' ' -f1)"
+    if [ "$have_sha" = "$want_sha" ]; then
+      echo "already restored $dataset_id"
+      continue
+    fi
+    echo "refusing to overwrite $out: it exists and does not match the manifest" >&2
     exit 1
   fi
   echo "rebuilding $dataset_id"

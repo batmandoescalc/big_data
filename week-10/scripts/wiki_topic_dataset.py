@@ -28,6 +28,7 @@ import urllib.request
 SCHEMA_VERSION = 1
 GENERATOR_VERSION = "week-10/wiki_topic_dataset.py v1"
 API = "https://en.wikipedia.org/w/api.php"
+REPO_ROOT = Path(__file__).resolve().parents[2]
 REVISION_URL = "https://en.wikipedia.org/w/index.php?oldid={}"
 USER_AGENT = os.environ.get(
     "WIKI_USER_AGENT", "cse4099-wiki-sample/1.0 (educational dataset builder; python-urllib)"
@@ -37,6 +38,23 @@ LICENSE = (
     "Wikipedia text is CC BY-SA 4.0. Attribute each article by its title and "
     "source_url (the pinned revision, whose history lists the authors)."
 )
+
+
+def _is_maxlag(body):
+    if "maxlag" not in body:
+        return False
+    try:
+        return json.loads(body).get("error", {}).get("code") == "maxlag"
+    except ValueError:
+        return False
+
+
+def _retry_delay(retry_after, attempt):
+    """Seconds to wait: the server's Retry-After seconds, else 5 s growing per attempt."""
+    try:
+        return float(retry_after)
+    except (TypeError, ValueError):
+        return 5.0 * (attempt + 1)
 
 
 class Client:
@@ -94,10 +112,17 @@ class Client:
                     raise
                 retry_after = error.headers.get("Retry-After")
                 body = None
-            if body is not None and '"code":"maxlag"' not in body:
+            except (urllib.error.URLError, OSError):
+                if attempt == self.max_retries:
+                    raise
+                retry_after = None
+                body = None
+            if body is not None and not _is_maxlag(body):
                 return body
+            if attempt == self.max_retries:
+                break
             self.retries += 1
-            time.sleep(float(retry_after or 5) * (1 if retry_after else attempt + 1))
+            time.sleep(_retry_delay(retry_after, attempt))
         raise RuntimeError("gave up after {} retries: {}".format(self.max_retries, url))
 
     def query_all(self, params):
@@ -306,14 +331,19 @@ def rebuild_lines(client, manifest):
     return lines
 
 
-def write_articles(out_dir, lines):
+def require_empty_out(out_dir):
+    """Refuse an output directory that already holds a dataset, so two datasets never mix."""
+    for name in ("articles.jsonl", "manifest.json"):
+        if (out_dir / name).exists():
+            sys.exit("refusing to overwrite {}".format(out_dir / name))
+
+
+def write_articles(out_dir, data):
     out_dir.mkdir(parents=True, exist_ok=True)
-    data = b"".join(lines)
     path = out_dir / "articles.jsonl"
     tmp = path.with_suffix(".tmp")
     tmp.write_bytes(data)
     tmp.replace(path)
-    return sha256_hex(data), len(data)
 
 
 def git_commit():
@@ -323,13 +353,18 @@ def git_commit():
 
 
 def command_build(args):
+    out = Path(args.out)
+    require_empty_out(out)
     client = Client(args.cache, args.requests_per_minute)
     seed = args.category if args.category.startswith("Category:") else "Category:" + args.category
     started = time.monotonic()
     lines, pages, stats = build(client, args.topic, seed, args.target_bytes, args.max_depth)
     elapsed = time.monotonic() - started
-    out = Path(args.out)
-    digest, size = write_articles(out, lines)
+    if not pages:
+        sys.exit("no article fits in {} bytes; nothing written".format(args.target_bytes))
+    data = b"".join(lines)
+    digest, size = sha256_hex(data), len(data)
+    write_articles(out, data)
     manifest = {
         "schema_version": SCHEMA_VERSION,
         "dataset_id": "enwiki-{}-{}".format(args.topic, digest[:12]),
@@ -382,18 +417,18 @@ def command_rebuild(args):
     manifest = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
     if manifest.get("schema_version") != SCHEMA_VERSION:
         sys.exit("unsupported schema_version: {}".format(manifest.get("schema_version")))
+    out = Path(args.out)
+    require_empty_out(out)
     client = Client(args.cache, args.requests_per_minute)
     started = time.monotonic()
-    lines = rebuild_lines(client, manifest)
-    out = Path(args.out)
-    digest, size = write_articles(out, lines)
+    data = b"".join(rebuild_lines(client, manifest))
     elapsed = time.monotonic() - started
+    digest, size = sha256_hex(data), len(data)
     if digest != manifest["articles_sha256"] or size != manifest["actual_bytes"]:
-        sys.exit("MISMATCH: rebuilt {} ({} bytes), manifest {} ({} bytes)".format(
+        sys.exit("MISMATCH: rebuilt {} ({} bytes), manifest {} ({} bytes); nothing written".format(
             digest, size, manifest["articles_sha256"], manifest["actual_bytes"]))
-    manifest_copy = out / "manifest.json"
-    if not manifest_copy.exists():
-        manifest_copy.write_text(Path(args.manifest).read_text(encoding="utf-8"), encoding="utf-8")
+    write_articles(out, data)
+    (out / "manifest.json").write_text(Path(args.manifest).read_text(encoding="utf-8"), encoding="utf-8")
     print(json.dumps({"dataset_id": manifest["dataset_id"], "articles_sha256": digest, "bytes": size,
                       "requests": client.requests, "cache_hits": client.cache_hits,
                       "wall_seconds": round(elapsed, 1), "match": True}))
@@ -401,7 +436,7 @@ def command_rebuild(args):
 
 def main(argv=None):
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--cache", default="data/week-10/cache", help="response cache directory ('' disables)")
+    common.add_argument("--cache", default=str(REPO_ROOT / "data" / "week-10" / "cache"), help="response cache directory ('' disables)")
     common.add_argument("--requests-per-minute", type=float, default=10,
                         help="request pace; Wikimedia allows 10/min without contact info in "
                              "WIKI_USER_AGENT and 200/min with it")

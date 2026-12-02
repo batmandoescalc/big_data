@@ -73,12 +73,12 @@ standard-library Python 3.9.
   Generic agents such as `python-requests/x` or `curl` may be blocked, and
   missing or generic agents get HTTP 403. Include "bot" in the string.
 
-**Practical size.** At 200 requests/min and about 0.76 MB of wikitext per
-50-page request, the ceiling is roughly 150 MB of wikitext per minute, so
-1 GiB is about 7 minutes of requests (inferred from one category, not
-measured at scale). Fetching by pinned `revids` costs the same. A class of
-datasets in the tens of GiB is still feasible but slow, and one build must
-run serially.
+**Practical size.** One 50-page request on `Category:Hashing` returned about
+0.76 MB of wikitext, but category listing also costs one request per
+category and wikitext shrinks when converted to text. The two measured
+samples needed 7.9 and 20.0 requests per MB of output, so 1 GiB takes about
+0.7 - 1.8 hours at 200 requests/min and 14 - 36 hours at 10/min (estimate;
+see [sample-results.md](sample-results.md)). One build must run serially.
 
 **What breaks.** Category walks drift off topic and can loop (see PetScan
 below). Miser mode can return short pages. A revision can be deleted or

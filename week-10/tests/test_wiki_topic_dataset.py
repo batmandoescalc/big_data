@@ -179,9 +179,59 @@ class ContractAndRebuildTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "does not match the manifest"):
             self.rebuild("edited", wiki=wiki)
 
+    def test_output_holding_a_dataset_is_refused(self):
+        self.rebuild("taken")
+        with self.assertRaisesRegex(SystemExit, "refusing to overwrite"):
+            self.rebuild("taken")
+        with self.assertRaisesRegex(SystemExit, "refusing to overwrite"):
+            run_cli(["build", "--topic", "sorting", "--category", "Sorting algorithms",
+                     "--target-bytes", "100000", "--out", str(self.tmp / "a"), "--cache", ""])
+
+    def test_target_too_small_writes_nothing(self):
+        with self.assertRaisesRegex(SystemExit, "no article fits"):
+            run_cli(["build", "--topic", "sorting", "--category", "Sorting algorithms",
+                     "--target-bytes", "10", "--out", str(self.tmp / "tiny"), "--cache", ""])
+        self.assertFalse((self.tmp / "tiny").exists())
+
     def test_unknown_schema_is_refused(self):
         with self.assertRaises(SystemExit):
             self.rebuild("schema", manifest=dict(self.manifest, schema_version=2))
+
+
+class _Response(io.BytesIO):
+    headers = {}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+class ClientRetryTest(unittest.TestCase):
+    """A dropped connection or a maxlag reply is retried instead of ending the build."""
+
+    def fetch_with(self, outcomes):
+        def fake_urlopen(*_args, **_kwargs):
+            outcome = outcomes.pop(0)
+            if isinstance(outcome, Exception):
+                raise outcome
+            return _Response(outcome.encode())
+        client = wtd.Client(cache_dir=None, requests_per_minute=60_000)
+        with mock.patch.object(wtd.urllib.request, "urlopen", fake_urlopen), \
+                mock.patch.object(wtd.time, "sleep"):
+            return client, client._fetch("https://example.invalid/")
+
+    def test_connection_reset_then_success(self):
+        client, body = self.fetch_with([wtd.urllib.error.URLError("reset"), TimeoutError(), '{"ok":1}'])
+        self.assertEqual(body, '{"ok":1}')
+        self.assertEqual(client.retries, 2)
+
+    def test_maxlag_reply_is_retried(self):
+        maxlag = '{"error":{"code":"maxlag","info":"lagged"}}'
+        client, body = self.fetch_with([maxlag, '{"ok":1}'])
+        self.assertEqual(body, '{"ok":1}')
+        self.assertEqual(client.retries, 1)
 
 
 if __name__ == "__main__":
