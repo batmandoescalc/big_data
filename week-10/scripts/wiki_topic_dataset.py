@@ -279,6 +279,8 @@ def build(client, topic, seed, target_bytes, max_depth):
                               "record_sha256": sha256_hex(line)})
             if full:
                 break
+        print("depth {}: {} categories, {} articles, {} bytes, {} requests".format(
+            depth, n_categories, len(pages), total, client.requests), file=sys.stderr, flush=True)
         if full:
             break
     stats["depth_reached"] = depth_reached
