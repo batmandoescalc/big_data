@@ -89,7 +89,7 @@ It reads the result, prints PASS or FAIL, and saves the log on the laptop.
 | Step | Where it was measured | Result |
 | --- | --- | --- |
 | Preflight | Cluster controller, 2026-12-03 | 4 of 4 checks pass; trial SHA-256 `053c9da5a2ab` |
-| Cluster check | Not run on the cluster yet | |
+| Cluster check | Cluster, 2026-12-03 | Pass: 3 workers, 0 applications, 2.90 TB free, 0 missing, 0 corrupt, 80 under-replicated (same as #31 on Nov 30). `fsck` healthy on 2 folders; `/tmp` and `/user` hold private folders a student cannot read |
 | Rebuild | Not run on the cluster yet | |
 | HDFS copy | Not run on the cluster yet | |
 | Line count | Not run on the cluster yet | Laptop: 3,406 |
