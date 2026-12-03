@@ -42,7 +42,7 @@ read only, and saves the log there.
 | --- | --- | --- |
 | Preflight | Cluster controller, 2026-12-03 | 4 of 4 checks pass; trial SHA-256 `053c9da5a2ab` |
 | Cluster check | Cluster, 2026-12-03 | Pass: 3 workers, 0 applications, 2.90 TB free, 0 missing, 0 corrupt, 80 under-replicated (same as #31 on Nov 30). `fsck` healthy on 2 folders; `/tmp` and `/user` hold private folders a student cannot read |
-| Rebuild | Not run on the cluster yet | |
+| Rebuild | Cluster controller, 2026-12-03 | Pass: SHA-256 `051d668567be`, the same as the laptop; 69 requests, 416 s |
 | HDFS copy | Not run on the cluster yet | |
 | Line count | Not run on the cluster yet | Laptop: 3,406 |
 | MinHash/LSH pairs | Not run on the cluster yet | Laptop: 365 |
