@@ -31,7 +31,7 @@ API = "https://en.wikipedia.org/w/api.php"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REVISION_URL = "https://en.wikipedia.org/w/index.php?oldid={}"
 USER_AGENT = os.environ.get(
-    "WIKI_USER_AGENT", "cse4099-wiki-sample/1.0 (educational dataset builder; python-urllib)"
+    "WIKI_USER_AGENT", "wiki-topic-dataset/1.0 (python-urllib)"
 )
 BATCH = 50
 LICENSE = (
