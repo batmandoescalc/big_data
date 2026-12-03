@@ -5,7 +5,7 @@ hand on the Hadoop controller. The step names in brackets are from the student
 workflow in pull request #31. In the real assignment students write the
 shingling, MinHash and LSH functions; this pilot uses the Week 4 ones.
 
-Everything is written under `~/week10` on the controller and `week-10/` in the
+Everything is written under `~/week10` and `~/week10-grader` on the controller and `week-10/` in the
 student's own HDFS home. Nothing is overwritten or deleted.
 
 ## Check the cluster [#31 step 1]
@@ -13,7 +13,7 @@ student's own HDFS home. Nothing is overwritten or deleted.
 From a checkout on the laptop. This also puts the scripts in `~/week10`.
 
 ```bash
-bash <(git show origin/max/week-10-cluster-pilot:week-10/scripts/hadoop/run-pilot.sh) 2
+bash week-10/scripts/hadoop/run-pilot.sh 2
 ```
 
 Then log in to the controller and run `cd ~/week10`.

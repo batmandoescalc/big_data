@@ -15,16 +15,17 @@ set -uo pipefail
 dataset=enwiki-volcanoes-051d668567be
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 manifest="$repo/week-10/manifests/$dataset.json"
-articles="$repo/my-data/$dataset/articles.jsonl"
+student="$HOME/week10"
+articles="$student/my-data/$dataset/articles.jsonl"
 expected_pairs="$repo/week-10/tests/fixtures/volcanoes-pairs.tsv"
 
 step=""
 failures=0
-check() { # check NAME GOT COMMAND...: PASS when the command succeeds
+check() { # check NAME GOT COMMAND...: PASS when GOT was read and the command succeeds
   local name="$1" got="$2"
   shift 2
-  if "$@"; then
-    echo "PASS  $name: ${got:-could not read}"
+  if [ -n "$got" ] && "$@"; then
+    echo "PASS  $name: $got"
   else
     echo "FAIL  $name: ${got:-could not read}"
     failures=$((failures + 1))
@@ -40,7 +41,7 @@ summary() {
   fi
 }
 
-# The values in brackets are the ones Noah read on 2026-11-30.
+# The values in brackets were read on 2026-11-30 (pull request #31).
 look() {
   local report nodes apps workers running missing corrupt under free
   report="$(hdfs dfsadmin -report 2>&1)"
@@ -97,7 +98,7 @@ rebuilt() {
   want="$(manifest_value articles_sha256)"
   [ -f "$articles" ] && got="$(sha < "$articles")"
   check "Rebuilt articles.jsonl has the manifest's SHA-256" "$got" [ "$got" = "$want" ]
-  facts="sha256 ${got:0:12} | $(du -sh "$repo" | cut -f1) used in home"
+  facts="sha256 ${got:0:12} | $(du -sh "$student" | cut -f1) used in home"
 }
 
 uploaded() {
@@ -112,7 +113,7 @@ uploaded() {
 }
 
 # A retried job needs a new output name, so take the last one that finished.
-finished() { hdfs dfs -ls -C "week-10/$1*/_SUCCESS" 2>/dev/null | sed 's|/_SUCCESS$||' | LC_ALL=C sort | tail -n 1; }
+finished() { hdfs dfs -ls -C "week-10/$1*/_SUCCESS" 2>/dev/null | sed 's|/_SUCCESS$||' | sort -V | tail -n 1; }
 
 jobs_done() {
   local count_dir pairs_dir lines pairs want
@@ -133,11 +134,15 @@ leftovers() {
   hdfs dfs -ls -R week-10
   size="$(hdfs dfs -du -s week-10 | awk '{print $1}')"
   check "Bytes left on HDFS" "$size" [ "${size:-0}" -gt 0 ]
-  facts="${size:-?} bytes on HDFS before replication | $(du -sh "$repo" | cut -f1) in home | nothing deleted"
+  facts="${size:-?} bytes on HDFS before replication | $(du -sh "$student" | cut -f1) in home | nothing deleted"
 }
 
 # shellcheck disable=SC1091
 source /etc/profile.d/hadoop.sh || { echo "SUMMARY: FAIL no Hadoop on this machine"; exit 1; }
+
+for file in "$manifest" "$expected_pairs"; do
+  [ -s "$file" ] || { echo "SUMMARY: FAIL the grader's own files are missing"; exit 1; }
+done
 
 for step in "$@"; do
   echo "== Step $step of 6"
