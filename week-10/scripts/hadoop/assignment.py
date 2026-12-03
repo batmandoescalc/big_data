@@ -54,8 +54,14 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def require_free_cluster():
+    applications = read("yarn", "application", "-list") or b""
+    require(b"RUNNING] and tags: []):0" in applications, "the cluster answers and no other job is running")
+
+
 def hadoop_job(name, *arguments):
     """Run one Streaming job and return its output lines, sorted."""
+    require_free_cluster()
     output = "week-10/{}-{}".format(name, time.strftime("%Y%m%d-%H%M%S"))
     jar = glob.glob(os.environ["HADOOP_HOME"] + "/share/hadoop/tools/lib/hadoop-streaming-*.jar")[0]
     # The shared staging folder is not writable by students, so stage at home.
@@ -71,14 +77,12 @@ def main():
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
 
     step("1 of 5: is the cluster free?")
-    applications = read("yarn", "application", "-list") or b""
-    require(b"RUNNING] and tags: []):0" in applications, "no other job is running")
+    require_free_cluster()
 
     step("2 of 5: get the dataset (about 7 minutes the first time)")
     if not (LOCAL / "articles.jsonl").exists():
-        run("mkdir", "-p", REPO / "my-dataset")
-        run("cp", MANIFEST, REPO / "my-dataset")
-        run("bash", REPO / "week-10/scripts/restore-datasets.sh", REPO / "my-dataset", REPO / "my-data")
+        run("python3", REPO / "week-10/scripts/wiki_topic_dataset.py", "rebuild",
+            "--manifest", MANIFEST, "--out", LOCAL)
     local = (LOCAL / "articles.jsonl").read_bytes()
     require(sha256(local) == manifest["articles_sha256"], "the file matches its manifest")
 
