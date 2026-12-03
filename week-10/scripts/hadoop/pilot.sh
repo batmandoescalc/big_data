@@ -1,12 +1,22 @@
 #!/usr/bin/env bash
-# Cluster pilot for one Week 10 dataset. Runs on the Hadoop controller as a
-# student account; run-pilot.sh sends it there.
+# Grader for the Week 10 cluster pilot. The student runs each step by hand on the
+# Hadoop controller, then this checks the result. run-pilot.sh sends it there.
 #
 # Usage: bash pilot.sh STEP...   Stops at the first step that fails.
-#   2  look at the cluster (read only)
+#   2  the cluster is healthy and idle
+#   3  the rebuilt dataset has the manifest's SHA-256
+#   4  the copy in HDFS has the same SHA-256
+#   5  the Hadoop jobs counted every article and found the laptop's pairs
+#   6  list what the pilot left behind
 #
-# Uses no sudo, changes no settings, and deletes nothing.
+# Reads only: it writes no file, starts no job, and deletes nothing.
 set -uo pipefail
+
+dataset=enwiki-volcanoes-051d668567be
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+manifest="$repo/week-10/manifests/$dataset.json"
+articles="$repo/my-data/$dataset/articles.jsonl"
+expected_pairs="$repo/week-10/tests/fixtures/volcanoes-pairs.tsv"
 
 step=""
 failures=0
@@ -74,9 +84,56 @@ look() {
   check "fsck finds no damaged folder" "$healthy healthy, $damaged damaged, $unreadable not fully readable" \
     [ "$damaged" = 0 -a "$healthy" -gt 0 ]
   check "HDFS free space [2.90 TB]" "$free" [ "${free%% *}" -gt 1000000000 ]
-  check "Your HDFS home exists" "$(hdfs dfs -test -d "/user/$(id -un)" && echo yes)" hdfs dfs -test -d "/user/$(id -un)"
+  check "Your HDFS home exists" "$(hdfs dfs -test -d . && echo yes)" hdfs dfs -test -d .
   echo "INFO  Under-replicated blocks [80]: ${under:-could not read}"
   facts="${workers} workers | ${running:-?} apps | free ${free:-?} | missing ${missing:-?} | corrupt ${corrupt:-?} | fsck $healthy healthy $damaged damaged $unreadable unread | under-replicated ${under:-?}"
+}
+
+manifest_value() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))[sys.argv[2]])' "$manifest" "$1"; }
+sha() { sha256sum | cut -d' ' -f1; }
+
+rebuilt() {
+  local want got=""
+  want="$(manifest_value articles_sha256)"
+  [ -f "$articles" ] && got="$(sha < "$articles")"
+  check "Rebuilt articles.jsonl has the manifest's SHA-256" "$got" [ "$got" = "$want" ]
+  facts="sha256 ${got:0:12} | $(du -sh "$repo" | cut -f1) used in home"
+}
+
+uploaded() {
+  local got want
+  want="$(manifest_value articles_sha256)"
+  got="$(hdfs dfs -cat week-10/volcanoes/articles.jsonl | sha)"
+  check "articles.jsonl in HDFS matches the manifest" "$got" [ "$got" = "$want" ]
+  facts="sha256 ${got:0:12}"
+  want="$(sha < "$manifest")"
+  got="$(hdfs dfs -cat week-10/volcanoes/manifest.json | sha)"
+  check "manifest.json in HDFS matches the one in Git" "$got" [ "$got" = "$want" ]
+}
+
+# A retried job needs a new output name, so take the last one that finished.
+finished() { hdfs dfs -ls -C "week-10/$1*/_SUCCESS" 2>/dev/null | tail -n 1 | sed 's|/_SUCCESS$||'; }
+
+jobs_done() {
+  local count_dir pairs_dir lines pairs want
+  count_dir="$(finished line-count)"
+  lines="$([ -n "$count_dir" ] && hdfs dfs -cat "$count_dir/part-*" | tr -d '[:space:]')"
+  want="$(manifest_value article_count)"
+  check "Hadoop counted $want articles" "$lines" [ "$lines" = "$want" ]
+
+  pairs_dir="$(finished pairs)"
+  pairs="$([ -n "$pairs_dir" ] && hdfs dfs -cat "$pairs_dir/part-*" | LC_ALL=C sort -u)"
+  check "Hadoop found the laptop's $(wc -l < "$expected_pairs") pairs" "$(grep -c . <<< "$pairs") pairs" \
+    [ "$pairs" = "$(cat "$expected_pairs")" ]
+  facts="${lines:-?} articles | $(grep -c . <<< "$pairs") pairs"
+}
+
+leftovers() {
+  local size
+  hdfs dfs -ls -R week-10
+  size="$(hdfs dfs -du -s week-10 | awk '{print $1}')"
+  check "Bytes left on HDFS" "$size" [ "${size:-0}" -gt 0 ]
+  facts="${size:-?} bytes on HDFS before replication | $(du -sh "$repo" | cut -f1) in home | nothing deleted"
 }
 
 # shellcheck disable=SC1091
@@ -85,7 +142,12 @@ source /etc/profile.d/hadoop.sh || { echo "SUMMARY: FAIL no Hadoop on this machi
 for step in "$@"; do
   echo "== Step $step of 6"
   case "$step" in
-    2) look; summary "$facts" ;;
-    *) failures=1; summary "no such step" ;;
+    2) look ;;
+    3) rebuilt ;;
+    4) uploaded ;;
+    5) jobs_done ;;
+    6) leftovers ;;
+    *) echo "no such step"; exit 2 ;;
   esac
+  summary "$facts"
 done
