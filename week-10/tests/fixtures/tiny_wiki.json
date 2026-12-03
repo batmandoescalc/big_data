@@ -1,0 +1,18 @@
+{
+ "categories": {
+  "Category:Sorting algorithms": {"pages": [30, 10, 20, 40], "subcats": ["Category:Comparison sorts", "Category:Stable sorts"]},
+  "Category:Comparison sorts": {"pages": [10, 50, 60], "subcats": ["Category:Sorting algorithms", "Category:Quicksort variants"]},
+  "Category:Stable sorts": {"pages": [70, 20], "subcats": []},
+  "Category:Quicksort variants": {"pages": [80], "subcats": []}
+ },
+ "pages": {
+  "10": {"title": "Merge sort", "revid": 1001, "wikitext": "'''Merge sort''' is a [[divide-and-conquer algorithm|divide and conquer]] sort.{{Infobox algorithm|class=[[Sorting algorithm]]|data={{nowrap|Array}}}}<ref>Knuth, TAOCP.</ref>\n== History ==\nInvented by [[John von Neumann]] in 1945.&nbsp;[[Category:Sorting algorithms]]"},
+  "20": {"title": "Insertion sort", "revid": 1002, "wikitext": "'''Insertion sort''' builds the sorted array one item at a time.\n{| class=\"wikitable\"\n|-\n| best || O(n)\n|}\n* Simple\n* Stable"},
+  "30": {"title": "Sort (redirect)", "revid": 1003, "redirect": true, "wikitext": "#REDIRECT [[Sorting algorithm]]"},
+  "40": {"title": "Sort (disambiguation)", "revid": 1004, "disambiguation": true, "wikitext": "'''Sort''' may refer to:"},
+  "50": {"title": "Heapsort", "revid": 1005, "wikitext": "'''Heapsort''' uses a [[binary heap]].<!-- hidden note --> See [https://example.org the paper]."},
+  "60": {"title": "Template only", "revid": 1006, "wikitext": "{{Stub}}"},
+  "70": {"title": "Counting sort", "revid": 1007, "wikitext": "'''Counting sort''' counts keys.[[File:Counting.png|thumb|A [[diagram]]]]"},
+  "80": {"title": "Introsort", "revid": 1008, "wikitext": "'''Introsort''' switches to heapsort."}
+ }
+}
