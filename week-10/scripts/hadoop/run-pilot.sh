@@ -4,8 +4,8 @@
 # Usage, inside any checkout of this repository:
 #   bash week-10/scripts/hadoop/run-pilot.sh STEP...
 #
-# Puts the committed scripts in ~/week10-grader on the controller, gives the student
-# a first copy in ~/week10 that it never touches again, runs the checks, and saves
+# Puts the committed scripts in ~/week10-grader on the controller, copies any the
+# student lacks to ~/week10 without replacing their edits, runs the checks, and saves
 # everything printed to the ignored .local/week-10/runs/ folder.
 # PILOT_HOST is the SSH name of the controller, PILOT_REF the code to send.
 set -uo pipefail
@@ -22,7 +22,7 @@ mkdir -p "$runs"
 
 git -C "$repo" archive "$ref" week-10/scripts week-10/manifests week-10/tests/fixtures week-04/scripts |
   ssh -o ServerAliveInterval=30 "$host" "mkdir -p ~/week10-grader && tar -xf - -C ~/week10-grader &&
-    { [ -e ~/week10 ] || cp -r ~/week10-grader ~/week10; } &&
+    mkdir -p ~/week10 && cp -rn ~/week10-grader/. ~/week10/ &&
     bash ~/week10-grader/week-10/scripts/hadoop/pilot.sh $steps" 2>&1 | tee "$log"
 status=${PIPESTATUS[1]}
 echo "Saved to $log"
