@@ -1,88 +1,40 @@
 # Cluster pilot: one dataset from manifest to Hadoop
 
-One student, one dataset (volcanoes, 3,406 articles), one job at a time, typed by
-hand on the Hadoop controller. The step names in brackets are from the student
-workflow in pull request #31. In the real assignment students write the
-shingling, MinHash and LSH functions; this pilot uses the Week 4 ones.
+One student, one dataset (volcanoes, 3,406 articles), one job at a time, on the
+Hadoop controller. In the real assignment students write the shingling, MinHash
+and LSH functions; this pilot uses the Week 4 ones.
 
-Everything is written under `~/week10` and `~/week10-grader` on the controller and `week-10/` in the
-student's own HDFS home. Nothing is overwritten or deleted.
+## Run it
 
-## Check the cluster [#31 step 1]
-
-From a checkout on the laptop. This also puts the scripts in `~/week10`.
+From a checkout on the laptop, check the cluster. This also puts the scripts in
+`~/week10` on the controller.
 
 ```bash
 bash week-10/scripts/hadoop/run-pilot.sh 2
 ```
 
-Then log in to the controller and run `cd ~/week10`.
-
-## Rebuild the dataset [#31 step 2]
+Then log in to the controller and run the pilot:
 
 ```bash
-grep -E '"(article_count|articles_sha256)"' week-10/manifests/enwiki-volcanoes-051d668567be.json
-mkdir my-dataset
-cp week-10/manifests/enwiki-volcanoes-051d668567be.json my-dataset/
-bash week-10/scripts/restore-datasets.sh my-dataset my-data
-sha256sum my-data/enwiki-volcanoes-051d668567be/articles.jsonl
+cd ~/week10
+python3 week-10/scripts/hadoop/assignment.py
 ```
 
-The rebuild takes about 7 minutes. If the connection drops, run it again.
+| Step | What it does | Passes when |
+| --- | --- | --- |
+| 1 | Checks that no other job is running | None is |
+| 2 | Rebuilds the dataset from its manifest, about 7 minutes | SHA-256 equals the manifest's |
+| 3 | Copies it to your own HDFS home | The copy read back is identical |
+| 4 | Counts the articles with Hadoop | 3,406 |
+| 5 | Finds near-duplicate articles with MinHash and LSH | The same 365 pairs as the laptop |
 
-## Copy it to HDFS
+It prints each command before running it and stops at the first failure. Run it
+again to continue. It never overwrites or deletes anything.
 
-```bash
-hdfs dfs -mkdir -p week-10/volcanoes
-hdfs dfs -put my-data/enwiki-volcanoes-051d668567be/* week-10/volcanoes/
-hdfs dfs -cat week-10/volcanoes/articles.jsonl | sha256sum
-```
+## Grade it
 
-## Run the jobs [#31 step 6]
-
-Check that nothing else is running with `yarn application -list`. Then count the
-articles:
-
-```bash
-hadoop jar $HADOOP_HOME/share/hadoop/tools/lib/hadoop-streaming-*.jar \
-  -D yarn.app.mapreduce.am.staging-dir=/user/$USER/.staging \
-  -D mapreduce.job.reduces=1 \
-  -input week-10/volcanoes/articles.jsonl \
-  -output week-10/line-count \
-  -mapper cat -reducer 'wc -l'
-hdfs dfs -cat week-10/line-count/part-*
-```
-
-Find near-duplicate articles with 3-word shingles, 25 bands of 4 rows, and seed
-4099:
-
-```bash
-hadoop jar $HADOOP_HOME/share/hadoop/tools/lib/hadoop-streaming-*.jar \
-  -D yarn.app.mapreduce.am.staging-dir=/user/$USER/.staging \
-  -D mapreduce.job.reduces=3 \
-  -files week-10/scripts/hadoop/article_mapper.py,week-04/scripts/shingle.py,week-04/scripts/minhash.py,week-04/scripts/lsh.py,week-04/scripts/hadoop/lsh_reducer.py \
-  -cmdenv PYTHONPATH=. \
-  -input week-10/volcanoes/articles.jsonl \
-  -output week-10/pairs \
-  -mapper 'python3 article_mapper.py 3 25 4 4099' \
-  -reducer 'python3 lsh_reducer.py'
-```
-
-A failed job leaves its output folder behind. Retry with a new name, such as
-`week-10/pairs-2`.
-
-## Compare with the laptop [#31 steps 7 and 9]
-
-```bash
-hdfs dfs -cat week-10/pairs/part-* | LC_ALL=C sort -u > my-pairs.tsv
-cmp my-pairs.tsv week-10/tests/fixtures/volcanoes-pairs.tsv && echo SAME PAIRS
-yarn application -list
-```
-
-## Grade a step
-
-Run the same laptop command as above with `3`, `4`, `5` or `6` in place of `2`.
-It reads the result, prints PASS or FAIL, and saves the log on the laptop.
+`run-pilot.sh` with `3`, `4`, `5` or `6` checks a step's result from the laptop,
+read only, and saves the log there.
 
 ## Results
 
