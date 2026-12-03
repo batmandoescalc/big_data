@@ -53,10 +53,30 @@ look() {
   check "Other applications running [0]" "$running" [ "$running" = 0 ]
   check "Missing blocks [0]" "$missing" [ "$missing" = 0 ]
   check "Corrupt blocks [0]" "$corrupt" [ "$corrupt" = 0 ]
+
+  # The totals above can read 0 while a block is lost, so ask fsck too. It stops
+  # at the first private folder, hence one run per top-level folder.
+  local folder result healthy=0 damaged=0 unreadable=0
+  for folder in $(hdfs dfs -ls -C / 2>/dev/null); do
+    result="$(hdfs fsck "$folder" 2>&1)"
+    if grep -qE ': (MISSING|CORRUPT) |is CORRUPT$' <<< "$result"; then
+      damaged=$((damaged + 1))
+      echo "fsck $folder: DAMAGED"
+      grep -E ': (MISSING|CORRUPT) ' <<< "$result" | head -n 20
+    elif grep -q 'is HEALTHY$' <<< "$result"; then
+      healthy=$((healthy + 1))
+      echo "fsck $folder: healthy"
+    else
+      unreadable=$((unreadable + 1))
+      echo "fsck $folder: could not read all of it"
+    fi
+  done
+  check "fsck finds no damaged folder" "$healthy healthy, $damaged damaged, $unreadable not fully readable" \
+    [ "$damaged" = 0 -a "$healthy" -gt 0 ]
   check "HDFS free space [2.90 TB]" "$free" [ "${free%% *}" -gt 1000000000 ]
   check "Your HDFS home exists" "$(hdfs dfs -test -d "/user/$(id -un)" && echo yes)" hdfs dfs -test -d "/user/$(id -un)"
   echo "INFO  Under-replicated blocks [80]: ${under:-could not read}"
-  facts="${workers} workers | ${running:-?} apps | free ${free:-?} | missing ${missing:-?} | corrupt ${corrupt:-?} | under-replicated ${under:-?}"
+  facts="${workers} workers | ${running:-?} apps | free ${free:-?} | missing ${missing:-?} | corrupt ${corrupt:-?} | fsck $healthy healthy $damaged damaged $unreadable unread | under-replicated ${under:-?}"
 }
 
 # shellcheck disable=SC1091
