@@ -45,8 +45,9 @@ gave SHA-256 `afb49dbc0e75...`. For the two real datasets we deleted all
 local output and the cache on a laptop, then ran `restore-datasets.sh`: both
 came back byte for byte (machine learning 42 requests in 264.5 s, volcanoes 69 requests
 in 421.6 s). After the review fixes the same restore was rechecked from the
-cache. A rerun skips finished datasets and refuses a changed one. It was not
-run on a VM; whether the VMs can reach Wikipedia over HTTPS is unchecked.
+cache. A rerun skips finished datasets and refuses a changed one. On
+2026-12-03 the Hadoop controller reached Wikipedia and rebuilt volcanoes byte
+for byte (69 requests in 415.7 s).
 
 ## Limits
 
