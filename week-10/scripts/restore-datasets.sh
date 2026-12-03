@@ -25,7 +25,7 @@ fi
 for manifest in "${manifests[@]}"; do
   read -r dataset_id want_sha < <("$python" -c 'import json,sys; m=json.load(open(sys.argv[1])); print(m["dataset_id"], m["articles_sha256"])' "$manifest")
   out="$out_root/$dataset_id"
-  if [ -e "$out" ]; then
+  if [ -e "$out/articles.jsonl" ]; then
     have_sha="$(sha256sum "$out/articles.jsonl" 2>/dev/null | cut -d' ' -f1)"
     if [ "$have_sha" = "$want_sha" ]; then
       echo "already restored $dataset_id"
