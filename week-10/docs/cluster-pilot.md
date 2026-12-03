@@ -38,11 +38,32 @@ read only, and saves the log there.
 
 ## Results
 
-| Step | Where it was measured | Result |
-| --- | --- | --- |
-| Preflight | Cluster controller, 2026-12-03 | 4 of 4 checks pass; trial SHA-256 `053c9da5a2ab` |
-| Cluster check | Cluster, 2026-12-03 | Pass: 3 workers, 0 applications, 2.90 TB free, 0 missing, 0 corrupt, 80 under-replicated (same as #31 on Nov 30). `fsck` healthy on 2 folders; `/tmp` and `/user` hold private folders a student cannot read |
-| Rebuild | Cluster controller, 2026-12-03 | Pass: SHA-256 `051d668567be`, the same as the laptop; 69 requests, 416 s |
-| HDFS copy | Not run on the cluster yet | |
-| Line count | Not run on the cluster yet | Laptop: 3,406 |
-| MinHash/LSH pairs | Not run on the cluster yet | Laptop: 365 |
+Measured on the university cluster on 2026-12-03, one run each.
+
+| Step | Result |
+| --- | --- |
+| Preflight | 4 of 4 checks pass: Python 3.9.25, HTTPS to Wikipedia, free disk, trial SHA-256 |
+| Cluster check | 3 workers, no other job, 2.90 TB free, 0 missing and 0 corrupt blocks, 80 under-replicated |
+| Rebuild | SHA-256 `051d668567be`, the same as the laptop; 69 requests, 416 s |
+| HDFS copy | Read back identical to the manifest |
+| Line count | 3,406 articles; 2 map tasks, 1 reduce task |
+| MinHash/LSH | 365 pairs, identical to the laptop; 2 map tasks, 3 reduce tasks, 85,150 band keys shuffled |
+
+Steps 1 to 5 of `assignment.py` took 127 s in total, because the dataset was
+already rebuilt. At 18.5 MB that is mostly Hadoop start-up, so it says nothing
+about speed on large data.
+
+`hdfs dfsadmin -report` can show 0 missing blocks while a block is lost, so the
+check also runs `fsck`. A student account cannot read private folders, so `fsck`
+covers `/datasets` and `/results` fully, and only part of `/tmp` and `/user`.
+
+## Left on the cluster
+
+The pilot left 19.2 MB in the student's HDFS home (before replication) and about
+68 MB in the controller home. Nothing was deleted.
+
+## Not covered
+
+- Exact Jaccard checks of the 365 pairs, and recall and precision.
+- The toy fixture and the student starter code proposed in #31.
+- A second topic, a shared `/datasets` copy, and several students at once.
