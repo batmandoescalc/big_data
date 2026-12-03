@@ -112,7 +112,7 @@ uploaded() {
 }
 
 # A retried job needs a new output name, so take the last one that finished.
-finished() { hdfs dfs -ls -C "week-10/$1*/_SUCCESS" 2>/dev/null | tail -n 1 | sed 's|/_SUCCESS$||'; }
+finished() { hdfs dfs -ls -C "week-10/$1*/_SUCCESS" 2>/dev/null | sed 's|/_SUCCESS$||' | LC_ALL=C sort | tail -n 1; }
 
 jobs_done() {
   local count_dir pairs_dir lines pairs want
