@@ -10,3 +10,5 @@ HANDOFF.local.md
 *.swp
 preflight-output/
 .worktrees/
+.venv/
+.ipynb_checkpoints/

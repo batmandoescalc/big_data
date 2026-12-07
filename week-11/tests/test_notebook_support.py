@@ -1,0 +1,113 @@
+"""Behavior checks for notebook access, corrupted data and bounded analysis."""
+
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import notebook_support as support
+
+
+class DatasetChecks(unittest.TestCase):
+    """Reject damaged datasets rather than teaching from silently changed inputs."""
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name) / "toy"
+        shutil.copytree(Path(__file__).parent / "fixtures/toy", self.root)
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def test_fixture(self):
+        manifest, records = support.load_dataset(self.root)
+        self.assertTrue(manifest["fixture"])
+        self.assertEqual(len(records), 4)
+
+    def test_changed_bytes(self):
+        p = self.root / "articles.jsonl"
+        p.write_bytes(p.read_bytes().replace(b"dogs", b"cats"))
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            support.load_dataset(self.root)
+
+    def test_duplicate_and_missing_fields(self):
+        for failure in ("duplicate", "missing"):
+            with self.subTest(failure=failure):
+                rows = [json.loads(line) for line in (self.root / "articles.jsonl").read_text().splitlines()]
+                if failure == "duplicate":
+                    rows[1]["article_id"] = rows[0]["article_id"]
+                else:
+                    rows[0].pop("text", None)
+                raw = ("\n".join(map(json.dumps, rows)) + "\n").encode()
+                (self.root / "articles.jsonl").write_bytes(raw)
+                p = self.root / "manifest.json"
+                m = json.loads(p.read_text())
+                m.update(actual_bytes=len(raw), articles_sha256=hashlib.sha256(raw).hexdigest())
+                p.write_text(json.dumps(m))
+                with self.assertRaises(ValueError):
+                    support.load_dataset(self.root)
+
+    def test_size_cap(self):
+        with self.assertRaises(ValueError):
+            support.load_dataset(self.root, max_bytes=10)
+
+    def test_existing_verified_cache_needs_no_ssh(self):
+        with patch("subprocess.Popen", side_effect=AssertionError("network used")):
+            self.assertEqual(len(support.download_dataset("alias", "/data/x", self.root)[1]), 4)
+
+    def test_all_pairs_is_bounded(self):
+        with self.assertRaisesRegex(ValueError, "limited"):
+            support.exact_pairs([{}] * 51, lambda x, k: set(), lambda a, b: 0)
+
+
+class TransportChecks(unittest.TestCase):
+    """Keep reads quoted, bounded and separate from remote execution of analytics."""
+
+    def test_key_auth_and_quoting(self):
+        command = support.ssh_command("student@host", "/data/topic's set", "articles.jsonl")
+        self.assertIn("BatchMode=yes", command)
+        self.assertIn("StrictHostKeyChecking=yes", command)
+        self.assertTrue(command[-1].startswith("exec cat -- "))
+        self.assertIn("'\"'\"'", command[-1])
+
+    def test_unsafe_inputs(self):
+        for target, root, name in [("-oProxyCommand=bad", "/data", "articles.jsonl"),
+                                   ("alias", "/data/../secret", "articles.jsonl"),
+                                   ("alias", "/data", "private-key")]:
+            with self.subTest(target=target, root=root, name=name):
+                with self.assertRaises(ValueError):
+                    support.ssh_command(target, root, name)
+
+    def test_hdfs_is_read_only(self):
+        command = support.ssh_command("alias", "/datasets/topic", "manifest.json", "hdfs")
+        self.assertIn("exec hdfs dfs -cat", command[-1])
+
+    def test_transfer_stops_at_byte_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "limit"):
+                support._fetch_file([sys.executable, "-c", "print('x'*1000)"],
+                                    Path(tmp) / "result", 10, 10)
+
+    def test_transfer_times_out(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(TimeoutError):
+                support._fetch_file([sys.executable, "-c", "import time; time.sleep(10)"],
+                                    Path(tmp) / "result", 10, 0.1)
+
+    def test_failed_transfer_leaves_no_final_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            destination = Path(tmp) / "cache"
+            with patch.object(support, "_fetch_file", side_effect=RuntimeError("no access")):
+                with self.assertRaises(RuntimeError):
+                    support.download_dataset("alias", "/data", destination)
+            self.assertFalse(destination.exists())
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
