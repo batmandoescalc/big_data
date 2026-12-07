@@ -1,0 +1,192 @@
+"""Read-only SSH dataset access and validation for the local student notebook.
+
+Python 3.9+, standard library only. No Hadoop submission or remote write occurs.
+Connection details belong in environment variables or a private SSH config.
+"""
+
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import shlex
+import shutil
+import subprocess
+import tempfile
+
+
+MAX_DATA_BYTES = 64 * 1024 * 1024
+MAX_MANIFEST_BYTES = 8 * 1024 * 1024
+FIELDS = {"article_id", "revision_id", "title", "topic", "source_url", "text"}
+
+
+def load_dataset(directory, max_bytes=MAX_DATA_BYTES):
+    """Verify size, hash, schema, unique IDs and count before returning records."""
+    directory = Path(directory)
+    manifest_path = directory / "manifest.json"
+    articles_path = directory / "articles.jsonl"
+    if manifest_path.stat().st_size > MAX_MANIFEST_BYTES:
+        raise ValueError("Manifest exceeds the notebook limit")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("schema_version") != 1:
+        raise ValueError("Unsupported manifest schema_version")
+    expected_bytes = manifest.get("actual_bytes")
+    expected_count = manifest.get("article_count")
+    digest = manifest.get("articles_sha256", "")
+    if (type(expected_bytes) is not int or not 0 < expected_bytes <= max_bytes
+            or type(expected_count) is not int or expected_count < 1
+            or not re.fullmatch(r"[0-9a-f]{64}", digest)):
+        raise ValueError("Invalid manifest size, article count or SHA-256")
+    if articles_path.stat().st_size != expected_bytes:
+        raise ValueError("Article file size differs from the manifest")
+    raw = articles_path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != digest:
+        raise ValueError("Article SHA-256 differs from the manifest")
+    articles, seen = [], set()
+    for line_number, line in enumerate(raw.decode("utf-8").splitlines(), 1):
+        record = json.loads(line)
+        if not isinstance(record, dict) or not FIELDS <= record.keys():
+            raise ValueError("Missing article fields at line {}".format(line_number))
+        if (type(record["article_id"]) is not int or record["article_id"] < 1
+                or type(record["revision_id"]) is not int or record["revision_id"] < 1
+                or any(not isinstance(record[key], str) or not record[key].strip()
+                       for key in ("title", "topic", "source_url", "text"))):
+            raise ValueError("Invalid article values at line {}".format(line_number))
+        if record["article_id"] in seen:
+            raise ValueError("Duplicate article ID")
+        seen.add(record["article_id"])
+        articles.append(record)
+    if len(articles) != expected_count:
+        raise ValueError("Article count differs from the manifest")
+    return manifest, articles
+
+
+def ssh_command(target, remote_root, filename, source_kind="file", identity=None):
+    """Build a fixed read-only command; quote paths rather than interpolating code."""
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.@-]*", target or ""):
+        raise ValueError("Use a simple SSH config alias or user@host target")
+    root = PurePosixPath(remote_root)
+    if (not remote_root.startswith("/") or ".." in root.parts
+            or any(ord(c) < 32 for c in remote_root)):
+        raise ValueError("Dataset root must be an absolute VM or HDFS path")
+    if filename not in ("manifest.json", "articles.jsonl"):
+        raise ValueError("Only the two dataset files may be read")
+    path = shlex.quote(str(root / filename))
+    if source_kind == "file":
+        remote = "exec cat -- " + path
+    elif source_kind == "hdfs":
+        remote = "source /etc/profile.d/hadoop.sh && exec hdfs dfs -cat " + path
+    else:
+        raise ValueError("source_kind must be file or hdfs")
+    command = ["ssh", "-n", "-T", "-o", "BatchMode=yes", "-o",
+               "StrictHostKeyChecking=yes", "-o", "ConnectTimeout=10",
+               "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=2"]
+    if identity:
+        command += ["-i", str(Path(identity).expanduser())]
+    return command + [target, remote]
+
+
+def _fetch_file(command, destination, limit, timeout):
+    """Drain binary stdout with a hard byte limit; timeout also covers stalled reads."""
+    import threading
+
+    with tempfile.TemporaryFile() as errors:
+        process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=errors)
+        expired = threading.Event()
+
+        def stop():
+            expired.set()
+            process.kill()
+
+        timer = threading.Timer(timeout, stop)
+        timer.daemon = True
+        timer.start()
+        try:
+            total = 0
+            with Path(destination).open("xb") as output:
+                while True:
+                    chunk = process.stdout.read(65536)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > limit:
+                        raise ValueError("Remote file exceeds the notebook byte limit")
+                    output.write(chunk)
+            code = process.wait()
+            if expired.is_set():
+                raise TimeoutError("SSH transfer timed out; check network/access and retry")
+            if code:
+                # Do not copy private authentication output into notebook results.
+                raise RuntimeError("SSH read failed (exit {}). Check access in a terminal; "
+                                   "the notebook needs noninteractive key/agent authentication."
+                                   .format(code))
+        finally:
+            timer.cancel()
+            if process.poll() is None:
+                process.kill()
+            process.wait()
+            process.stdout.close()
+
+
+def download_dataset(target, remote_root, destination, source_kind="file",
+                     identity=None, timeout=180, max_bytes=MAX_DATA_BYTES):
+    """Download to a new directory, validate, and retain only a verified result.
+
+    A complete existing destination is checked and reused. A partial/different
+    destination is never overwritten. Temporary files are private to this call.
+    """
+    destination = Path(destination)
+    if destination.exists():
+        return load_dataset(destination, max_bytes)
+    if shutil.which("ssh") is None:
+        raise RuntimeError("Install the OpenSSH client before using VM mode")
+    # Validate all configuration before opening an SSH connection.
+    commands = {name: ssh_command(target, remote_root, name, source_kind, identity)
+                for name in ("manifest.json", "articles.jsonl")}
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=".dataset-", dir=str(destination.parent)))
+    try:
+        _fetch_file(commands["manifest.json"], staging / "manifest.json",
+                    MAX_MANIFEST_BYTES, timeout)
+        manifest = json.loads((staging / "manifest.json").read_text(encoding="utf-8"))
+        size = manifest.get("actual_bytes")
+        if type(size) is not int or not 0 < size <= max_bytes:
+            raise ValueError("Remote dataset is too large or has an invalid size")
+        _fetch_file(commands["articles.jsonl"], staging / "articles.jsonl", size, timeout)
+        result = load_dataset(staging, max_bytes)
+        # mkdir is exclusive on all supported platforms; never replace another run.
+        destination.mkdir()
+        for name in commands:
+            shutil.move(str(staging / name), str(destination / name))
+        return result
+    finally:
+        shutil.rmtree(staging)
+
+
+def configured_dataset(repo_root):
+    """Default to a synthetic fixture; VM mode must be chosen explicitly."""
+    repo_root = Path(repo_root)
+    mode = os.environ.get("CSE4099_DATA_MODE", "fixture")
+    if mode == "fixture":
+        return load_dataset(repo_root / "week-11/tests/fixtures/toy")
+    if mode != "vm":
+        raise ValueError("CSE4099_DATA_MODE must be fixture or vm")
+    target = os.environ.get("CSE4099_SSH_TARGET", "")
+    remote = os.environ.get("CSE4099_REMOTE_DATASET", "")
+    kind = os.environ.get("CSE4099_SOURCE_KIND", "file")
+    identity = os.environ.get("CSE4099_SSH_KEY")
+    # Each remote source has its own cache; never silently reuse another topic.
+    source_id = hashlib.sha256((target + "\n" + kind + "\n" + remote).encode()).hexdigest()[:16]
+    destination = repo_root / "data/week-11" / source_id
+    return download_dataset(target, remote, destination, kind, identity)
+
+
+def exact_pairs(articles, shingle_function, jaccard_function, limit=50):
+    """Bound the all-pairs reference explicitly; never run it over a full dump."""
+    from itertools import combinations
+
+    if len(articles) > limit:
+        raise ValueError("Exact reference is limited to {} articles".format(limit))
+    sets = {row["article_id"]: shingle_function(row["text"], 2) for row in articles}
+    return [(a, b, jaccard_function(sets[a], sets[b]))
+            for a, b in combinations(sorted(sets), 2)]

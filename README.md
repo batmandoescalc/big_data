@@ -7,10 +7,16 @@ The initial work connects the distributed-file-system and MapReduce concepts in
 
 ## Current phase
 
-Week 9 measures capped memory growth and runs controlled shared Hadoop
-submissions, building on Week 7's streaming sketches. Start with the
-[repository guide](docs/REPOSITORY_GUIDE.md) for a cross-week index of the key
-functions and results, or [Week 9](week-09/README.md) for the newest work.
+The current draft adds a [student notebook](week-11/README.md): download a
+verified dataset from a VM, then analyze it on the student's own computer.
+It includes an offline fixture, unfinished student functions and a separate
+instructor key. Shared access to the real topic datasets is still pending.
+The Week 10 acquisition/Hadoop pilot remains under review in
+[#31](https://github.com/batmandoescalc/big_data/pull/31),
+[#32](https://github.com/batmandoescalc/big_data/pull/32) and
+[#33](https://github.com/batmandoescalc/big_data/pull/33).
+Start with the [Wiki findings](https://github.com/batmandoescalc/big_data/wiki)
+or [repository guide](docs/REPOSITORY_GUIDE.md) for the earlier experiments.
 
 ## Getting started
 
@@ -78,8 +84,14 @@ See [the cluster setup notes](week-02/docs/cluster-setup.md).
   chosen for Hadoop because partition-local trailing-zero registers merge
   exactly with a small, associative `max` operation; AMS and DGIM require
   global sampling or ordering that basic MapReduce does not preserve.
+- [Week 8](week-08/README.md): sketch/exact comparisons on real Wikipedia
+  pageviews, runtime/memory evidence and the DGIM boundary correction.
 - [Week 9](week-09/README.md): capped exact-state memory failures, bounded FM
   memory, verified Hadoop bursts, and a synchronized two-user experiment launcher.
+- Week 10: topic-based article acquisition and a Hadoop pilot, currently in
+  the linked review PRs above.
+- [Week 11](week-11/README.md): student VM-download/local-analysis notebooks,
+  instructor key, verified access helper and documentation audit.
 
 Each week's overview is its `README.md`; supporting material lives under that
 week's `docs/`, `scripts/`, and `tests/` directories as needed. Ignored `data/`
