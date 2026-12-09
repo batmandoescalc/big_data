@@ -62,9 +62,13 @@ for byte (69 requests in 415.7 s).
 Every number above was measured or read from official pages on 2026-12-02. The size estimates are in
 [sample-results.md](sample-results.md), extrapolated from the two samples:
 100 MB per topic takes 1.3 - 3.3 h at 10 requests/min; 1 GiB takes 14 - 36 h
-at 10/min or 0.7 - 1.8 h at 200/min. About 100 one-GiB datasets on different
-topics is not realistic: all of English Wikipedia's text is about 20 GB, so
-that would be five times the whole encyclopedia. About 10 - 20 MB per focused
-topic is what we measured.
+at 10/min or 0.7 - 1.8 h at 200/min. About 10 - 20 MB per focused topic is
+what we measured.
+
+We did not build a 1 GiB topic, so about 100 one-GiB datasets are neither
+shown nor ruled out. One snapshot of the cleaned text of current articles is
+about 20.3 GB, so 100 GiB of topics would have to share articles. That number
+is not the size of "all of Wikipedia": see
+[which size is which](sample-results.md#which-wikipedia-size-is-which).
 
 Details: [acquisition-options.md](acquisition-options.md), [sample-results.md](sample-results.md), [connector-check.md](connector-check.md), [wiki_topic_dataset.py](../scripts/wiki_topic_dataset.py), [restore-datasets.sh](../scripts/restore-datasets.sh).

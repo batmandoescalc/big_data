@@ -82,16 +82,31 @@ address or course URL). Rate is not the only limit:
   added few articles (78 at depth 3, 46 at depth 4). We did not check
   below depth 4.
 - A 1 GiB topic at these article sizes is 150,000 - 200,000 articles.
-- All of English Wikipedia as plain text is about 20.3 GB in 6.4 million
-  articles (Hugging Face `wikimedia/wikipedia` 20231101.en,
-  `num_bytes_memory` 20,254,034,191, read 2026-12-02).
+- One snapshot of the cleaned text of current English articles is about
+  20.3 GB in 6.4 million articles (see the table below).
+
+## Which Wikipedia size is which
+
+"The size of Wikipedia" depends on three choices: current articles or every
+past edit, cleaned text or raw XML, and compressed or not. These numbers are
+for English Wikipedia and measure different things.
+
+| What is counted | Size | Source |
+| --- | --- | --- |
+| Current articles, cleaned text, uncompressed | 20.3 GB | Hugging Face `wikimedia/wikipedia` 20231101.en, `num_bytes_memory` 20,254,034,191, read 2026-12-02 |
+| Current pages, raw XML, bzip2 compressed | 24.96 GiB | The September 2026 `pages-articles-multistream` dump that Week 5 downloaded, 71 files |
+| Every past edit, raw XML, uncompressed | about 31 TB | [Wikimedia, June 2025](https://meta.wikimedia.org/wiki/Data_dumps/Dumps_sizes_and_growth), read 2026-12-09 |
+
+Our datasets hold cleaned text of current articles, so the first row is the
+one to compare them with.
 
 ## Is about 100 one-GiB student datasets realistic?
 
-Not as 100 different topics. 100 GiB is about five times all of English
-Wikipedia's text, so 100 separate topics of 1 GiB each cannot exist. One
-1 GiB topic is about 5% of the whole encyclopedia, which means a very broad
-seed (for example all of science) walked deep enough that it drifts.
+Not shown, and not ruled out. We did not build a 1 GiB topic. 100 GiB is
+about five times the 20.3 GB of cleaned current text, so 100 topics of 1 GiB
+each would have to share articles. One 1 GiB topic is about 5% of that text,
+which means a very broad seed (for example all of science) walked deep enough
+that it drifts.
 
 What the measurements support:
 
