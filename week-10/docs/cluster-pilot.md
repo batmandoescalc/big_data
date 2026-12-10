@@ -57,6 +57,75 @@ about speed on large data.
 check also runs `fsck`. A student account cannot read private folders, so `fsck`
 covers `/datasets` and `/results` fully, and only part of `/tmp` and `/user`.
 
+## The shared folder
+
+On 2026-12-10 the three datasets were published to a shared, read-only folder
+in HDFS. Any account on the cluster can read them. Only `hadoop` can change them.
+
+```text
+/datasets/wikipedia-topics/
+  enwiki-volcanoes-051d668567be/         3,406 articles  18,509,080 bytes
+  enwiki-machine-learning-f3d1fd600c62/  2,059 articles  14,572,245 bytes
+  enwiki-chess-openings-9f1e378bd7db/      183 articles   1,481,971 bytes
+```
+
+Each folder holds `articles.jsonl` and `manifest.json`. The folder name ends
+with the first 12 characters of the SHA-256 of `articles.jsonl`.
+
+| Check | Result |
+| --- | --- |
+| Each folder is owned by `hadoop`, mode 755, files 644 | Pass, all three |
+| SHA-256 read back from the shelf equals the manifest | Pass, all three |
+| A made-up student in no group reads volcanoes and gets the same SHA-256 | Pass |
+| That student tries to add a file, rename, and append | Pass. All five attempts: permission denied |
+| The Week 11 notebook loader (#35) downloads volcanoes and accepts it | Pass, 4.4 s |
+| Machine learning rebuilt on the controller from its manifest | Pass. 42 requests, 251 s |
+| Chess openings rebuilt from its manifest in Git | Pass. 4 requests, 22 s |
+| Chess openings read by a second real account | Not done. Left for a teammate |
+
+How it was done: `publish-to-shelf.sh` runs a health check, refuses a target
+that exists, copies into a side folder, checks the SHA-256 and size there, and
+publishes with one rename. A reader sees both files or neither.
+`student-check.sh` is the made-up student. The full output is in
+[shelf-run-log.txt](shelf-run-log.txt).
+
+Decisions:
+
+- **Path.** `/datasets/wikipedia-topics/<dataset-id>/` matches the folders
+  already in `/datasets`. The dataset ID carries the version, so no `v1` level.
+- **Copy, do not share a private folder.** A copy has one owner that no student
+  can change, and it stays when a student account ends.
+- **Made-up student.** The cluster trusts the user name a client gives
+  (`hadoop.security.authentication=simple`), so a name in no group tests the
+  permissions. It also means read-only stops accidents, not a determined user.
+- **No delete attempt.** Delete needs the same WRITE permission that the add
+  and rename attempts show is denied.
+
+Left behind, on purpose: the source copies in the student's HDFS home
+(`week-10/machine-learning`, `week-10/chess-openings`, `week-10/volcanoes`) and
+51 MB in the controller home. Nothing was deleted or overwritten.
+
+## How accurate are the 365 pairs?
+
+`pair_accuracy.py` compared the 365 candidates with exact Jaccard similarity on
+3-word shingles, and then compared every pair of the 3,406 articles (5.8
+million pairs).
+
+| A true pair means Jaccard at least | True pairs | Candidates that are true (precision) | True pairs found (recall) |
+| --- | --- | --- | --- |
+| 0.3 | 704 | 318 of 365, 87% | 45% |
+| 0.4 | 374 | 259 of 365, 71% | 69% |
+| 0.5 | 213 | 198 of 365, 54% | 93% |
+| 0.6 | 127 | 126 of 365, 35% | 99% |
+| 0.8 | 2 | 2 of 365, 1% | 100% |
+
+The LSH settings (25 bands of 4 rows) put the S-curve threshold, (1/25)^(1/4), near
+0.45. The result fits: almost every pair above 0.6 is found, and about half of
+the candidates are above 0.5. The median candidate has Jaccard 0.53. Most
+candidates are short articles written from one template, such as "Ridge Cone"
+and "Moraine Cone" (0.96). Only 2 pairs in the dataset are above 0.8, so
+volcanoes has few true near-duplicates.
+
 ## Left on the cluster
 
 The pilot left 19.2 MB in the student's HDFS home (before replication) and about
@@ -64,6 +133,6 @@ The pilot left 19.2 MB in the student's HDFS home (before replication) and about
 
 ## Not covered
 
-- Exact Jaccard checks of the 365 pairs, and recall and precision.
 - The toy fixture and the student starter code proposed in #31.
-- A second topic, a shared `/datasets` copy, and several students at once.
+- A read of the shared folder by a second real account, and several students at once.
+- Pair accuracy on the other two topics.

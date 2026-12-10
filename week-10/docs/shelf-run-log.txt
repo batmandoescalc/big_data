@@ -1,0 +1,278 @@
+Week 10 shared-folder run log (sanitized)
+=========================================
+Hostnames, IP addresses, the student's user name and local paths are removed.
+Times are local (EST), 2026-12-10. "exit 0" means the step passed.
+Scripts: week-10/scripts/hadoop/publish-to-shelf.sh and student-check.sh.
+The first block is a failed first attempt, kept on purpose: it shows the
+script stops before it writes anything.
+
+### 2026-12-10 03:32 EST volcanoes publish
+== identity
+running as hadoop
+== health
+Safe mode is OFF
+Live datanodes (3):
+exit 1
+### 2026-12-10 03:33 EST volcanoes publish, attempt 2 (attempt 1 stopped at the health step: my check did not allow for the tab before 'Missing blocks'; nothing was written)
+== identity
+running as hadoop
+== health
+Safe mode is OFF
+Under replicated blocks: 80
+Blocks with corrupt replicas: 0
+Missing blocks: 0
+Live datanodes (3):
+== settings
+umask 022
+replication 2
+auth simple
+no default ACL on /datasets
+== refuse if target exists
+target is free
+== source fingerprint
+source articles sha256 051d668567bed1f49cb1fb2ca0abd2b8c0c1159a5d0f2b1d41b03b443457ead7
+source manifest sha256 ef85fe6eaeeec4af37313f5d8483a0ca22150d9ab23ca197b9ef7d53d97fe2a7
+manifest names enwiki-volcanoes-051d668567be and the same fingerprint
+== stage
+staged copy matches: sha256 051d668567bed1f49cb1fb2ca0abd2b8c0c1159a5d0f2b1d41b03b443457ead7, 18509080 bytes
+== publish with one rename
+== proof
+directory rwxr-xr-x hadoop:supergroup r=0 0 wikipedia-topics
+directory rwxr-xr-x hadoop:supergroup r=0 0 enwiki-volcanoes-051d668567be
+regular file rw-r--r-- hadoop:supergroup r=2 18509080 articles.jsonl
+regular file rw-r--r-- hadoop:supergroup r=2 683832 manifest.json
+Status: HEALTHY
+ Total size:	19192912 B
+ Under-replicated blocks:	0 (0.0 %)
+ Missing blocks:		0
+ Corrupt blocks:		0
+ Total size:	0 B
+shelf articles sha256 051d668567bed1f49cb1fb2ca0abd2b8c0c1159a5d0f2b1d41b03b443457ead7
+PUBLISHED /datasets/wikipedia-topics/enwiki-volcanoes-051d668567be
+exit 0
+### 2026-12-10 03:34 EST made-up student check on volcanoes
+identity: student_check   groups: []
+Found 2 items
+-rw-r--r--   2 hadoop supergroup   18509080 2026-12-10 03:33 /datasets/wikipedia-topics/enwiki-volcanoes-051d668567be/articles.jsonl
+-rw-r--r--   2 hadoop supergroup     683832 2026-12-10 03:33 /datasets/wikipedia-topics/enwiki-volcanoes-051d668567be/manifest.json
+READ_OK
+sha256 as student: 051d668567bed1f49cb1fb2ca0abd2b8c0c1159a5d0f2b1d41b03b443457ead7
+manifest says:     051d668567bed1f49cb1fb2ca0abd2b8c0c1159a5d0f2b1d41b03b443457ead7
+DIR_NOT_WRITABLE
+FILE_NOT_WRITABLE
+PARENT_NOT_WRITABLE
+-- try to add a file in the dataset folder
+touchz: Permission denied: user=student_check, access=WRITE, inode="/datasets/wikipedia-topics/enwiki-volcanoes-051d668567be":hadoop:supergroup:drwxr-xr-x
+-- try to add a file next to it
+touchz: Permission denied: user=student_check, access=WRITE, inode="/datasets/wikipedia-topics":hadoop:supergroup:drwxr-xr-x
+-- try to rename the data file
+mv: Permission denied: user=student_check, access=WRITE, inode="/datasets/wikipedia-topics/enwiki-volcanoes-051d668567be":hadoop:supergroup:drwxr-xr-x
+-- try to rename the dataset folder
+mv: Permission denied: user=student_check, access=WRITE, inode="/datasets/wikipedia-topics":hadoop:supergroup:drwxr-xr-x
+-- try to add text to the data file
+appendToFile: Permission denied: user=student_check, access=WRITE, inode="/datasets/wikipedia-topics/enwiki-volcanoes-051d668567be/articles.jsonl":hadoop:supergroup:-rw-r--r--
+-- after: listing and fingerprint as me
+Found 1 items
+drwxr-xr-x   - hadoop supergroup          0 2026-12-10 03:33 /datasets/wikipedia-topics/enwiki-volcanoes-051d668567be
+Found 2 items
+-rw-r--r--   2 hadoop supergroup   18509080 2026-12-10 03:33 /datasets/wikipedia-topics/enwiki-volcanoes-051d668567be/articles.jsonl
+-rw-r--r--   2 hadoop supergroup     683832 2026-12-10 03:33 /datasets/wikipedia-topics/enwiki-volcanoes-051d668567be/manifest.json
+sha256 after: 051d668567bed1f49cb1fb2ca0abd2b8c0c1159a5d0f2b1d41b03b443457ead7
+exit 0
+### 2026-12-10 03:34 EST chess openings: upload from laptop, put in my HDFS home (new path), publish
+9f1e378bd7dbf5be2f7e981567479a672b249e6e13337d9259aa227453d71141  /home/<netid>/week10-shelf/chess-openings/articles.jsonl
+Found 2 items
+-rw-r--r--   2 <netid> supergroup    1481971 2026-12-10 03:35 /user/<netid>/week-10/chess-openings/articles.jsonl
+-rw-r--r--   2 <netid> supergroup      38568 2026-12-10 03:35 /user/<netid>/week-10/chess-openings/manifest.json
+exit 0
+== identity
+running as hadoop
+== health
+Safe mode is OFF
+Under replicated blocks: 80
+Blocks with corrupt replicas: 0
+Missing blocks: 0
+Live datanodes (3):
+== settings
+umask 022
+replication 2
+auth simple
+no default ACL on /datasets
+== refuse if target exists
+target is free
+== source fingerprint
+source articles sha256 9f1e378bd7dbf5be2f7e981567479a672b249e6e13337d9259aa227453d71141
+source manifest sha256 499c1cc38ca744941b831896801da640baee3d244305ea6c7b81e13a8458a5a6
+manifest names enwiki-chess-openings-9f1e378bd7db and the same fingerprint
+== stage
+staged copy matches: sha256 9f1e378bd7dbf5be2f7e981567479a672b249e6e13337d9259aa227453d71141, 1481971 bytes
+== publish with one rename
+== proof
+directory rwxr-xr-x hadoop:supergroup r=0 0 wikipedia-topics
+directory rwxr-xr-x hadoop:supergroup r=0 0 enwiki-chess-openings-9f1e378bd7db
+regular file rw-r--r-- hadoop:supergroup r=2 1481971 articles.jsonl
+regular file rw-r--r-- hadoop:supergroup r=2 38568 manifest.json
+Status: HEALTHY
+ Total size:	1520539 B
+ Under-replicated blocks:	0 (0.0 %)
+ Missing blocks:		0
+ Corrupt blocks:		0
+ Total size:	0 B
+shelf articles sha256 9f1e378bd7dbf5be2f7e981567479a672b249e6e13337d9259aa227453d71141
+PUBLISHED /datasets/wikipedia-topics/enwiki-chess-openings-9f1e378bd7db
+exit 0
+### 2026-12-10 03:35 EST Noah's notebook loader (branch noah/week-11-student-notebook @ c4757ca) against the real shelf path, volcanoes
+returned: tuple 2
+shape: ({'schema_version': 1, 'dataset_id': 'enwiki-volcanoes-051d668567be', 'topic': 'volcanoes', 'source': {'endpoint': 'https://en.wikipedia.org/w/api.php', 'wiki': 'enwiki'}, 'selection': {'category_seed': 'Category:Volcanoes', 'max_depth': 2, 'traversal': 'breadth-first over subcategories; each catego
+downloaded sha256: 051d668567bed1f49cb1fb2ca0abd2b8c0c1159a5d0f2b1d41b03b443457ead7
+seconds: 4.4 (loader timeout is 180)
+exit 0
+### 2026-12-10 03:36 EST rebuild chess openings from the recipe now in Git (laptop, no saved answers)
+#!/usr/bin/env bash
+# Rebuild every Week 10 dataset from its saved manifest after a VM reset.
+#
+# Usage: bash week-10/scripts/restore-datasets.sh [MANIFEST_DIR] [OUT_ROOT]
+# Defaults: week-10/manifests and data/week-10/restored.
+#
+# Each manifest is rebuilt into OUT_ROOT/<dataset_id>/ and its SHA-256 checked.
+# A dataset already restored with the right SHA-256 is skipped, so a rerun
+# resumes after a failure. Any other existing output is refused. Needs only
+# Python 3.9 and HTTPS access to en.wikipedia.org; no cluster access.
+rebuilding enwiki-chess-openings-9f1e378bd7db
+{"dataset_id": "enwiki-chess-openings-9f1e378bd7db", "articles_sha256": "9f1e378bd7dbf5be2f7e981567479a672b249e6e13337d9259aa227453d71141", "bytes": 1481971, "requests": 4, "cache_hits": 0, "wall_seconds": 21.9, "match": true}
+exit 0
+9f1e378bd7dbf5be2f7e981567479a672b249e6e13337d9259aa227453d71141  chess-restored/enwiki-chess-openings-9f1e378bd7db/articles.jsonl
+### 2026-12-10 03:34 EST machine learning rebuild on the controller
+{"dataset_id": "enwiki-machine-learning-f3d1fd600c62", "articles_sha256": "f3d1fd600c6258eee41cbcf2d8e069100eb9c3602cfe9de6725ce8cb6c73cee9", "bytes": 14572245, "requests": 42, "cache_hits": 0, "wall_seconds": 251.1, "match": true}
+total 14644
+-rw-r-----. 1 <netid> domain users 14572245 Dec 10 03:38 articles.jsonl
+-rw-r-----. 1 <netid> domain users   420223 Dec 10 03:38 manifest.json
+f3d1fd600c6258eee41cbcf2d8e069100eb9c3602cfe9de6725ce8cb6c73cee9  /home/<netid>/week10-shelf/machine-learning/articles.jsonl
+exit 0
+done 03:38 EST
+### 2026-12-10 03:39 EST machine learning: put the rebuilt files in my HDFS home (new path), publish
+rebuilt manifest: 420223 bytes f733e676c78f060d; controller recipe f733e676c78f060d
+Found 2 items
+-rw-r--r--   2 <netid> supergroup   14572245 2026-12-10 03:39 /user/<netid>/week-10/machine-learning/articles.jsonl
+-rw-r--r--   2 <netid> supergroup     420223 2026-12-10 03:39 /user/<netid>/week-10/machine-learning/manifest.json
+exit 0
+== identity
+running as hadoop
+== health
+Safe mode is OFF
+Under replicated blocks: 80
+Blocks with corrupt replicas: 0
+Missing blocks: 0
+Live datanodes (3):
+== settings
+umask 022
+replication 2
+auth simple
+no default ACL on /datasets
+== refuse if target exists
+target is free
+== source fingerprint
+source articles sha256 f3d1fd600c6258eee41cbcf2d8e069100eb9c3602cfe9de6725ce8cb6c73cee9
+source manifest sha256 f733e676c78f060d5924b12b6aeabd4d5509ece189441415efc6b4800af8faff
+manifest names enwiki-machine-learning-f3d1fd600c62 and the same fingerprint
+== stage
+staged copy matches: sha256 f3d1fd600c6258eee41cbcf2d8e069100eb9c3602cfe9de6725ce8cb6c73cee9, 14572245 bytes
+== publish with one rename
+== proof
+directory rwxr-xr-x hadoop:supergroup r=0 0 wikipedia-topics
+directory rwxr-xr-x hadoop:supergroup r=0 0 enwiki-machine-learning-f3d1fd600c62
+regular file rw-r--r-- hadoop:supergroup r=2 14572245 articles.jsonl
+regular file rw-r--r-- hadoop:supergroup r=2 420223 manifest.json
+Status: HEALTHY
+ Total size:	14992468 B
+ Under-replicated blocks:	0 (0.0 %)
+ Missing blocks:		0
+ Corrupt blocks:		0
+ Total size:	0 B
+shelf articles sha256 f3d1fd600c6258eee41cbcf2d8e069100eb9c3602cfe9de6725ce8cb6c73cee9
+PUBLISHED /datasets/wikipedia-topics/enwiki-machine-learning-f3d1fd600c62
+exit 0
+### 2026-12-10 03:39 EST final read-back of the shelf as my own student account (no sudo)
+drwxr-xr-x   - hadoop supergroup          0 2026-12-10 03:35 /datasets/wikipedia-topics/enwiki-chess-openings-9f1e378bd7db
+-rw-r--r--   2 hadoop supergroup    1481971 2026-12-10 03:35 /datasets/wikipedia-topics/enwiki-chess-openings-9f1e378bd7db/articles.jsonl
+-rw-r--r--   2 hadoop supergroup      38568 2026-12-10 03:35 /datasets/wikipedia-topics/enwiki-chess-openings-9f1e378bd7db/manifest.json
+drwxr-xr-x   - hadoop supergroup          0 2026-12-10 03:39 /datasets/wikipedia-topics/enwiki-machine-learning-f3d1fd600c62
+-rw-r--r--   2 hadoop supergroup   14572245 2026-12-10 03:39 /datasets/wikipedia-topics/enwiki-machine-learning-f3d1fd600c62/articles.jsonl
+-rw-r--r--   2 hadoop supergroup     420223 2026-12-10 03:39 /datasets/wikipedia-topics/enwiki-machine-learning-f3d1fd600c62/manifest.json
+drwxr-xr-x   - hadoop supergroup          0 2026-12-10 03:33 /datasets/wikipedia-topics/enwiki-volcanoes-051d668567be
+-rw-r--r--   2 hadoop supergroup   18509080 2026-12-10 03:33 /datasets/wikipedia-topics/enwiki-volcanoes-051d668567be/articles.jsonl
+-rw-r--r--   2 hadoop supergroup     683832 2026-12-10 03:33 /datasets/wikipedia-topics/enwiki-volcanoes-051d668567be/manifest.json
+enwiki-chess-openings-9f1e378bd7db: shelf 9f1e378bd7dbf5be2f7e981567479a672b249e6e13337d9259aa227453d71141 | recipe 9f1e378bd7dbf5be2f7e981567479a672b249e6e13337d9259aa227453d71141 183 articles 1481971 bytes
+enwiki-machine-learning-f3d1fd600c62: shelf f3d1fd600c6258eee41cbcf2d8e069100eb9c3602cfe9de6725ce8cb6c73cee9 | recipe f3d1fd600c6258eee41cbcf2d8e069100eb9c3602cfe9de6725ce8cb6c73cee9 2059 articles 14572245 bytes
+enwiki-volcanoes-051d668567be: shelf 051d668567bed1f49cb1fb2ca0abd2b8c0c1159a5d0f2b1d41b03b443457ead7 | recipe 051d668567bed1f49cb1fb2ca0abd2b8c0c1159a5d0f2b1d41b03b443457ead7 3406 articles 18509080 bytes
+Found 3 items
+drwxr-xr-x   - hadoop supergroup          0 2026-10-06 11:25 /datasets/apollo11
+drwxr-xr-x   - hadoop supergroup          0 2026-10-06 18:54 /datasets/wikipedia
+drwxr-xr-x   - hadoop supergroup          0 2026-12-10 03:39 /datasets/wikipedia-topics
+34.1 M  68.1 M  /datasets/wikipedia-topics
+-- left in my HDFS home and controller home
+Found 5 items
+drwxr-xr-x   - <netid> supergroup          0 2026-12-10 03:35 /user/<netid>/week-10/chess-openings
+drwxr-xr-x   - <netid> supergroup          0 2026-12-03 00:45 /user/<netid>/week-10/line-count-20261203-004449
+drwxr-xr-x   - <netid> supergroup          0 2026-12-10 03:39 /user/<netid>/week-10/machine-learning
+drwxr-xr-x   - <netid> supergroup          0 2026-12-03 00:46 /user/<netid>/week-10/pairs-20261203-004521
+drwxr-xr-x   - <netid> supergroup          0 2026-12-03 00:44 /user/<netid>/week-10/volcanoes
+51M	/home/<netid>/week10-shelf
+### repo copy of student-check.sh against volcanoes
+identity: student_check   groups: []
+READ_OK
+sha256 as student: 051d668567bed1f49cb1fb2ca0abd2b8c0c1159a5d0f2b1d41b03b443457ead7
+manifest says:     051d668567bed1f49cb1fb2ca0abd2b8c0c1159a5d0f2b1d41b03b443457ead7
+DIR_NOT_WRITABLE
+FILE_NOT_WRITABLE
+PARENT_NOT_WRITABLE
+touchz: Permission denied: user=student_check, access=WRITE, 
+touchz: Permission denied: user=student_check, access=WRITE, 
+mv: Permission denied: user=student_check, access=WRITE, 
+mv: Permission denied: user=student_check, access=WRITE, 
+appendToFile: Permission denied: user=student_check, access=WRITE, 
+sha256 after: 051d668567bed1f49cb1fb2ca0abd2b8c0c1159a5d0f2b1d41b03b443457ead7
+
+### pair accuracy on volcanoes (laptop): python3 week-10/scripts/pair_accuracy.py <volcanoes articles.jsonl> week-10/tests/fixtures/volcanoes-pairs.tsv
+{
+ "articles": 3406,
+ "candidates": 365,
+ "candidate_jaccard_median": 0.533,
+ "by_threshold": [
+  {
+   "threshold": 0.3,
+   "true_pairs": 704,
+   "candidates_at_or_above": 318,
+   "precision": 0.871,
+   "recall": 0.452
+  },
+  {
+   "threshold": 0.4,
+   "true_pairs": 374,
+   "candidates_at_or_above": 259,
+   "precision": 0.71,
+   "recall": 0.693
+  },
+  {
+   "threshold": 0.5,
+   "true_pairs": 213,
+   "candidates_at_or_above": 198,
+   "precision": 0.542,
+   "recall": 0.93
+  },
+  {
+   "threshold": 0.6,
+   "true_pairs": 127,
+   "candidates_at_or_above": 126,
+   "precision": 0.345,
+   "recall": 0.992
+  },
+  {
+   "threshold": 0.8,
+   "true_pairs": 2,
+   "candidates_at_or_above": 2,
+   "precision": 0.005,
+   "recall": 1.0
+  }
+ ]
+}
