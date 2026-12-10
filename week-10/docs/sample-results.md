@@ -58,7 +58,10 @@ text):
 | 1 | 28 | 807 | 14.1 MB |
 | 2 | 272 | 3,407 | 47.3 MB |
 
-Each depth multiplies the number of categories by about 10, and each category
+The survey counts 3,407 articles. The build kept 3,406 because one page had no
+text after cleanup.
+
+Depth 1 has 28 categories and depth 2 has 272, about ten times more. Each category
 costs at least one request. Category trees also drift off topic as they go
 deeper (acquisition-options.md shows PetScan returning "Gnutella" at depth 2
 of "Hashing"). So depth, not the rate limit, is what bounds a topic.
@@ -110,8 +113,8 @@ that it drifts.
 
 What the measurements support:
 
-- Per-student datasets of roughly 10 - 20 MB on distinct, focused topics.
-  Both samples landed there within the depth limits we set. Whether every
+- Per-student datasets of roughly 1.5 - 20 MB on distinct, focused topics.
+  Both samples landed at 14.6 and 18.5 MB within the depth limits we set. Whether every
   article is on topic was not checked.
 - Larger sets by giving several students the same broad topic, or by
   building one large shared dataset from the XML dump and the
