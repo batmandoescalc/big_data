@@ -40,6 +40,8 @@ them. Noah's #31 proposes the same split.
 ## Repeatability after a VM reset
 
 Data stays out of Git. Manifests go in `week-10/manifests/`.
+Three are saved there: volcanoes, machine learning, and chess openings (added
+2026-12-10; its uncached rebuild took 4 requests and 22 s and matched).
 `restore-datasets.sh` rebuilds every dataset from its manifest and checks the
 SHA-256. It needs Python 3.9 and HTTPS to en.wikipedia.org, not the cluster.
 On a 40-article smoke sample, build, cached rebuild and uncached rebuild gave
