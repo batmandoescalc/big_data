@@ -32,16 +32,20 @@ them. Noah's #31 proposes the same split.
   limit; depth 4 added only 46 articles. "Volcanoes" at depth 2 gave 3,406 articles and 18,509,080
   bytes, also stopped by its depth limit.
 - Depth sets how wide the topic gets, and coverage grows unevenly. Volcanoes
-  reaches 21 articles at depth 0, 807 at depth 1, and 3,407 at depth 2. An
-  unbounded depth-4 build ran 46 minutes, about 460 requests, and we stopped it.
+  reaches 21 articles at depth 0, 807 at depth 1, and 3,407 at depth 2 (the survey count; the build kept
+  3,406 because one page had no text after cleanup). A depth-4 build ran 46
+  minutes, about 460 requests, while still listing depth-3 categories, and we
+  stopped it.
 
 ## Repeatability after a VM reset
 
 Data stays out of Git. Manifests go in `week-10/manifests/`.
 `restore-datasets.sh` rebuilds every dataset from its manifest and checks the
 SHA-256. It needs Python 3.9 and HTTPS to en.wikipedia.org, not the cluster.
-On the 40-article smoke sample, build, cached rebuild and uncached rebuild all
-gave SHA-256 `afb49dbc0e75...`. For the two real datasets we deleted all
+On a 40-article smoke sample, build, cached rebuild and uncached rebuild gave
+the same SHA-256. That run's manifest was not kept;
+`tests/fixtures/trial-manifest.json` is a later 40-article build of the same
+topic. For the two real datasets we deleted all
 local output and the cache on a laptop, then ran `restore-datasets.sh`: both
 came back byte for byte (machine learning 42 requests in 264.5 s, volcanoes 69 requests
 in 421.6 s). After the review fixes the same restore was rechecked from the
@@ -59,11 +63,12 @@ for byte (69 requests in 415.7 s).
 
 ## Measured vs estimated
 
-Every number above was measured or read from official pages on 2026-12-02. The size estimates are in
+Every number above was measured or read from official pages on 2026-12-02,
+except the Hadoop controller rebuild (2026-12-03). The size estimates are in
 [sample-results.md](sample-results.md), extrapolated from the two samples:
 100 MB per topic takes 1.3 - 3.3 h at 10 requests/min; 1 GiB takes 14 - 36 h
-at 10/min or 0.7 - 1.8 h at 200/min. About 10 - 20 MB per focused topic is
-what we measured.
+at 10/min or 0.7 - 1.8 h at 200/min. Focused topics measured so far: 14.6 MB and
+18.5 MB here, and 1.5 MB for chess openings (laptop, 2026-12-09).
 
 We did not build a 1 GiB topic, so about 100 one-GiB datasets are neither
 shown nor ruled out. One snapshot of the cleaned text of current articles is

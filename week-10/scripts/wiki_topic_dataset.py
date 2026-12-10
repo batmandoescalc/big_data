@@ -3,7 +3,7 @@
 
 build    Walk a category tree breadth-first, pin each article's current
          revision, and write articles.jsonl plus manifest.json until the
-         target size is reached.
+         target size or the depth limit is reached.
 rebuild  Read a saved manifest, fetch exactly the pinned revisions, and
          write a byte-identical articles.jsonl. Fails if the hash differs.
 
