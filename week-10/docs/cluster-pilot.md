@@ -130,9 +130,10 @@ for all articles: mostly short stubs, such as "Ridge Cone" and "Moraine Cone"
 
 ## Left on the cluster
 
-The pilot and the shared-folder run left 34.1 MB in the student's HDFS home
-`week-10/` (68.1 MB with replication), plus the controller-home files named
-above and about 68 MB from the pilot. Nothing was deleted.
+The pilot and the shared-folder run left about 36 MB in the student's HDFS
+home `week-10/` and 34.1 MB in `/datasets/wikipedia-topics/` (68.1 MB with
+replication), plus the controller-home files named above and about 68 MB from
+the pilot. Nothing was deleted.
 
 ## Not covered
 
