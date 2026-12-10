@@ -22,7 +22,10 @@ B="$PARENT/$ID"
 STAGE="$PARENT/_incoming-$ID-$(date +%Y%m%dT%H%M%S)"
 step() { echo "== $*"; }
 
-step "identity"; [ "$(whoami)" = hadoop ] && echo "running as hadoop"
+step "identity"
+[ "$(whoami)" = hadoop ] || { echo "NOT hadoop"; exit 1; }
+echo "running as hadoop"
+[ "${ID##*-}" = "${WANT:0:12}" ] || { echo "REFUSE: $ID does not end with the first 12 characters of the SHA-256"; exit 1; }
 step "health"
 hdfs dfsadmin -safemode get
 REPORT=$(hdfs dfsadmin -report 2>/dev/null)
@@ -35,8 +38,10 @@ step "settings"
 echo "umask $(hdfs getconf -confKey fs.permissions.umask-mode)"
 echo "replication $(hdfs getconf -confKey dfs.replication)"
 echo "auth $(hdfs getconf -confKey hadoop.security.authentication)"
-if hdfs dfs -getfacl /datasets | grep -q '^default:'; then echo "REFUSE: default ACL on /datasets"; exit 1; fi
-echo "no default ACL on /datasets"
+for d in /datasets "$PARENT"; do
+  if hdfs dfs -test -e "$d" && hdfs dfs -getfacl "$d" | grep -q '^default:'; then echo "REFUSE: default ACL on $d"; exit 1; fi
+done
+echo "no default ACL on /datasets or $PARENT"
 
 step "refuse if target exists"
 if hdfs dfs -test -e "$B"; then echo "REFUSE: $B exists"; exit 1; fi
@@ -55,6 +60,7 @@ echo "manifest names $ID and the same fingerprint"
 step "stage"
 hdfs dfs -mkdir -p "$PARENT"
 hdfs dfs -mkdir "$STAGE"
+trap 'echo "LEFTOVER: $STAGE was not published. Do not delete it without asking."' ERR
 hdfs dfs -cp "$SRC/articles.jsonl" "$SRC/manifest.json" "$STAGE/"
 got=$(hdfs dfs -cat "$STAGE/articles.jsonl" | sha256sum | cut -d' ' -f1)
 [ "$got" = "$WANT" ] || { echo "STAGED HASH MISMATCH $got"; exit 1; }
@@ -66,6 +72,7 @@ echo "staged copy matches: sha256 $got, $BYTES bytes"
 step "publish with one rename"
 if hdfs dfs -test -e "$B"; then echo "REFUSE: $B appeared"; exit 1; fi
 hdfs dfs -mv "$STAGE" "$B"
+trap - ERR
 
 step "proof"
 hdfs dfs -stat "%F %A %u:%g r=%r %b %n" "$PARENT" "$B" "$B/articles.jsonl" "$B/manifest.json"

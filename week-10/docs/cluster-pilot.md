@@ -78,6 +78,7 @@ with the first 12 characters of the SHA-256 of `articles.jsonl`.
 | SHA-256 read back from the shelf equals the manifest | Pass, all three |
 | A made-up student in no group reads volcanoes and gets the same SHA-256 | Pass |
 | That student tries to add a file, rename, and append | Pass. All five attempts: permission denied |
+| An independent checker repeated the read and the fingerprints with its own made-up name | Pass |
 | The Week 11 notebook loader (#35) downloads volcanoes and accepts it | Pass, 4.4 s |
 | Machine learning rebuilt on the controller from its manifest | Pass. 42 requests, 251 s |
 | Chess openings rebuilt from its manifest in Git | Pass. 4 requests, 22 s |
@@ -108,8 +109,8 @@ Left behind, on purpose: the source copies in the student's HDFS home
 ## How accurate are the 365 pairs?
 
 `pair_accuracy.py` compared the 365 candidates with exact Jaccard similarity on
-3-word shingles, and then compared every pair of the 3,406 articles (5.8
-million pairs).
+3-word shingles, and then checked every pair of the 3,406 articles (5.8
+million), skipping pairs whose sizes alone rule out Jaccard 0.3.
 
 | A true pair means Jaccard at least | True pairs | Candidates that are true (precision) | True pairs found (recall) |
 | --- | --- | --- | --- |
@@ -117,19 +118,21 @@ million pairs).
 | 0.4 | 374 | 259 of 365, 71% | 69% |
 | 0.5 | 213 | 198 of 365, 54% | 93% |
 | 0.6 | 127 | 126 of 365, 35% | 99% |
-| 0.8 | 2 | 2 of 365, 1% | 100% |
+| 0.8 | 2 | 2 of 365, under 1% | 100% |
 
 The LSH settings (25 bands of 4 rows) put the S-curve threshold, (1/25)^(1/4), near
 0.45. The result fits: almost every pair above 0.6 is found, and about half of
-the candidates are above 0.5. The median candidate has Jaccard 0.53. Most
-candidates are short articles written from one template, such as "Ridge Cone"
-and "Moraine Cone" (0.96). Only 2 pairs in the dataset are above 0.8, so
-volcanoes has few true near-duplicates.
+the candidates are above 0.5. The median candidate has Jaccard 0.53. The 365
+candidates involve only 143 articles, with a median of 49 shingles against 330
+for all articles: mostly short stubs, such as "Ridge Cone" and "Moraine Cone"
+(0.96). Only 2 pairs reach 0.8, and one of them is two short lists with 7 and
+8 shingles.
 
 ## Left on the cluster
 
-The pilot left 19.2 MB in the student's HDFS home (before replication) and about
-68 MB in the controller home. Nothing was deleted.
+The pilot and the shared-folder run left 34.1 MB in the student's HDFS home
+`week-10/` (68.1 MB with replication), plus the controller-home files named
+above and about 68 MB from the pilot. Nothing was deleted.
 
 ## Not covered
 

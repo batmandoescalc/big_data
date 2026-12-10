@@ -276,3 +276,65 @@ sha256 after: 051d668567bed1f49cb1fb2ca0abd2b8c0c1159a5d0f2b1d41b03b443457ead7
   }
  ]
 }
+
+AFTER INDEPENDENT REVIEW (the scripts were tightened, then run again)
+=================================================================
+### 2026-12-10 03:49 EST student-check.sh after review (it now stops before any write attempt if a path is writable)
+identity: student_check   groups: []
+Found 2 items
+-rw-r--r--   2 hadoop supergroup   18509080 2026-12-10 03:33 /datasets/wikipedia-topics/enwiki-volcanoes-051d668567be/articles.jsonl
+-rw-r--r--   2 hadoop supergroup     683832 2026-12-10 03:33 /datasets/wikipedia-topics/enwiki-volcanoes-051d668567be/manifest.json
+READ_OK
+sha256 as student: 051d668567bed1f49cb1fb2ca0abd2b8c0c1159a5d0f2b1d41b03b443457ead7
+manifest says:     051d668567bed1f49cb1fb2ca0abd2b8c0c1159a5d0f2b1d41b03b443457ead7
+NOT_WRITABLE /datasets/wikipedia-topics/enwiki-volcanoes-051d668567be
+NOT_WRITABLE /datasets/wikipedia-topics/enwiki-volcanoes-051d668567be/articles.jsonl
+NOT_WRITABLE /datasets/wikipedia-topics/enwiki-volcanoes-051d668567be/manifest.json
+NOT_WRITABLE /datasets/wikipedia-topics
+-- try to add a file in the dataset folder
+touchz: Permission denied: user=student_check, access=WRITE, inode="/datasets/wikipedia-topics/enwiki-volcanoes-051d668567be":hadoop:supergroup:drwxr-xr-x
+-- try to add a file next to it
+touchz: Permission denied: user=student_check, access=WRITE, inode="/datasets/wikipedia-topics":hadoop:supergroup:drwxr-xr-x
+-- try to rename the data file
+mv: Permission denied: user=student_check, access=WRITE, inode="/datasets/wikipedia-topics/enwiki-volcanoes-051d668567be":hadoop:supergroup:drwxr-xr-x
+-- try to rename the dataset folder
+mv: Permission denied: user=student_check, access=WRITE, inode="/datasets/wikipedia-topics":hadoop:supergroup:drwxr-xr-x
+-- try to add text to the data file
+appendToFile: Permission denied: user=student_check, access=WRITE, inode="/datasets/wikipedia-topics/enwiki-volcanoes-051d668567be/articles.jsonl":hadoop:supergroup:-rw-r--r--
+-- after: listing and fingerprint as me
+Found 3 items
+drwxr-xr-x   - hadoop supergroup          0 2026-12-10 03:35 /datasets/wikipedia-topics/enwiki-chess-openings-9f1e378bd7db
+drwxr-xr-x   - hadoop supergroup          0 2026-12-10 03:39 /datasets/wikipedia-topics/enwiki-machine-learning-f3d1fd600c62
+drwxr-xr-x   - hadoop supergroup          0 2026-12-10 03:33 /datasets/wikipedia-topics/enwiki-volcanoes-051d668567be
+Found 2 items
+-rw-r--r--   2 hadoop supergroup   18509080 2026-12-10 03:33 /datasets/wikipedia-topics/enwiki-volcanoes-051d668567be/articles.jsonl
+-rw-r--r--   2 hadoop supergroup     683832 2026-12-10 03:33 /datasets/wikipedia-topics/enwiki-volcanoes-051d668567be/manifest.json
+sha256 after: 051d668567bed1f49cb1fb2ca0abd2b8c0c1159a5d0f2b1d41b03b443457ead7
+exit 0
+### 2026-12-10 03:50 EST publish-to-shelf.sh after review, run again on volcanoes: it must refuse, because the folder exists
+== identity
+running as hadoop
+== health
+Safe mode is OFF
+Under replicated blocks: 80
+Blocks with corrupt replicas: 0
+Missing blocks: 0
+Live datanodes (3):
+== settings
+umask 022
+replication 2
+auth simple
+no default ACL on /datasets or /datasets/wikipedia-topics
+== refuse if target exists
+REFUSE: /datasets/wikipedia-topics/enwiki-volcanoes-051d668567be exists
+exit 1 (1 is the expected refusal)
+### same script with a dataset ID that does not match the fingerprint: it must refuse at the first step
+== identity
+running as hadoop
+REFUSE: enwiki-volcanoes-000000000000 does not end with the first 12 characters of the SHA-256
+exit 1 (1 is the expected refusal)
+shelf after:
+Found 3 items
+drwxr-xr-x   - hadoop supergroup          0 2026-12-10 03:35 /datasets/wikipedia-topics/enwiki-chess-openings-9f1e378bd7db
+drwxr-xr-x   - hadoop supergroup          0 2026-12-10 03:39 /datasets/wikipedia-topics/enwiki-machine-learning-f3d1fd600c62
+drwxr-xr-x   - hadoop supergroup          0 2026-12-10 03:33 /datasets/wikipedia-topics/enwiki-volcanoes-051d668567be

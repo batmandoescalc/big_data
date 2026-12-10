@@ -5,7 +5,8 @@
 # Works because this cluster trusts the user name a client gives
 # (hadoop.security.authentication=simple). It reads the dataset, compares the
 # fingerprint with the manifest, then tries to add, rename and append. Every
-# write must be refused. It does not try to delete: delete needs the same
+# write must be refused. It first asks HDFS whether the paths are writable and
+# stops if any is, so it never writes to a folder with wrong permissions. It does not try to delete: delete needs the same
 # WRITE permission on the folder that the add and rename attempts show is denied.
 source /etc/profile.d/hadoop.sh
 export HADOOP_USER_NAME=student_check
@@ -15,9 +16,10 @@ hdfs dfs -ls "$B"
 hdfs dfs -test -r "$B/articles.jsonl" && echo READ_OK
 echo "sha256 as student: $(hdfs dfs -cat "$B/articles.jsonl" | sha256sum | cut -d' ' -f1)"
 echo "manifest says:     $(hdfs dfs -cat "$B/manifest.json" | python3 -c 'import json,sys;print(json.load(sys.stdin)["articles_sha256"])')"
-hdfs dfs -test -w "$B" || echo DIR_NOT_WRITABLE
-hdfs dfs -test -w "$B/articles.jsonl" || echo FILE_NOT_WRITABLE
-hdfs dfs -test -w /datasets/wikipedia-topics || echo PARENT_NOT_WRITABLE
+for path in "$B" "$B/articles.jsonl" "$B/manifest.json" /datasets/wikipedia-topics; do
+  if hdfs dfs -test -w "$path"; then echo "FAIL: $path is writable by a student. Stopping before any write attempt."; exit 1; fi
+  echo "NOT_WRITABLE $path"
+done
 echo "-- try to add a file in the dataset folder"
 hdfs dfs -touchz "$B/student-was-here" 2>&1 | tail -1
 echo "-- try to add a file next to it"
