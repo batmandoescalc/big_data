@@ -17,8 +17,29 @@ The supervisor's priorities are:
    optional machine-learning extension.
 
 Max owns the acquisition experiment. Noah owns the assignment design below.
-Together they will agree on the record format, run one small end-to-end
-example, and post the measured findings to issue #30 for review.
+The implementation uses the six-field record format below. Volcanoes and
+machine learning are the agreed pilot topics; chess openings is a smaller
+independent access example. Matt still decides the final classroom scope.
+
+## Measured progress through December 13, 2026
+
+- [#32](https://github.com/batmandoescalc/big_data/pull/32) builds category/depth-controlled article text and pinned manifests.
+- [#33](https://github.com/batmandoescalc/big_data/pull/33) rebuilt volcanoes, verified its HDFS copy, counted 3,406 articles and reproduced all 365 local LSH candidates in Hadoop.
+- Max published three read-only datasets at `/datasets/wikipedia-topics/<dataset-id>/` on December 10. A synthetic identity read the data and failed its write checks. Noah then downloaded shared chess openings through his own ordinary account and executed the notebook locally on December 13.
+- [#35](https://github.com/batmandoescalc/big_data/pull/35) provides a student notebook, instructor key and a bounded exact-Jaccard baseline. It downloads VM data for local analytics; it does not submit Hadoop jobs.
+- Volcano accuracy at Jaccard 0.5: 198 of 365 candidates true, 213 true pairs total (54.2% precision, 93.0% recall), measured by Max across all 5,798,715 pairs. The notebook's 30-record prefix is a different exercise and is not that full-corpus evaluation.
+
+| Dataset | Records | JSONL bytes |
+| --- | ---: | ---: |
+| Volcanoes | 3,406 | 18,509,080 |
+| Machine learning | 2,059 | 14,572,245 |
+| Chess openings | 183 | 1,481,971 |
+
+All four related PRs remain subject to review. Off-VM artifact backup, final
+size/topic policy and required analytics mode are open supervisor decisions.
+The previous 100?500-article / 25?100-MiB suggestion was a planning example,
+not a condition these measurements met. Use the measured small datasets for
+this pilot; no one-GiB topic build or classroom-sized run is claimed.
 
 ## Environment readiness on November 30, 2026
 
@@ -55,9 +76,9 @@ article-text exercise.
 | `week-08/scripts/download_pageviews.py` | Polite resumable downloads and per-file hashes. | Pageview rows contain hourly counts, not article text or topic membership. |
 | Week 9 capacity/concurrency evidence | Conservative submission rules and a reason to avoid a class-sized controller burst. | It does not establish storage or runtime for individualized topic datasets. |
 
-No existing script answers the key Week 10 question: reproducibly selecting
-article text by topic while controlling the resulting normalized byte size.
-That is the acquisition pilot's new technical contribution.
+The new Week 10 builder in #32 answers the acquisition question for these small
+pilots: select category articles to a bounded depth and stop before a normalized
+JSONL byte ceiling. A ceiling is not a promise that a narrow topic reaches it.
 
 The student-facing question is:
 
@@ -70,7 +91,7 @@ candidate verification, and why an approximate method can miss a true pair.
 
 ## Proposed dataset contract
 
-The generator should write one UTF-8 JSON object per line to
+The implemented generator writes one UTF-8 JSON object per line to
 `articles.jsonl`. JSON Lines preserves article text without making tabs or
 embedded newlines ambiguous and works directly with Hadoop Streaming.
 
@@ -80,7 +101,7 @@ Required record fields:
 | --- | --- |
 | `article_id` | Stable Wikipedia page ID. |
 | `revision_id` | Exact revision used to build this record. |
-| `title` | Article title at that revision. |
+| `title` | Title captured at build time and saved in the manifest; text is pinned by revision ID. |
 | `topic` | Approved topic identifier assigned to the dataset. |
 | `source_url` | Human-readable revision URL for attribution and inspection. |
 | `text` | Normalized article text used by the algorithms. |
@@ -100,8 +121,7 @@ Each dataset also needs a `manifest.json` containing:
 Revision IDs are essential. A category name and crawl date alone cannot
 recreate the same text after Wikipedia changes. MediaWiki's APIs can enumerate
 category members with continuation and retrieve a specific revision, while
-the revision-specific REST endpoint can return rendered HTML. The generator
-must use an informative `User-Agent`, `maxlag`, serialized requests, caching,
+the revision-specific REST endpoint can return rendered HTML. The acquisition design calls for an informative `User-Agent`, `maxlag`, serialized requests, caching,
 retry/backoff, and `Retry-After` when using the live API:
 
 - [Category and category-member APIs](https://www.mediawiki.org/wiki/Manual:Categories)
@@ -120,26 +140,42 @@ than extrapolating from a tiny sample.
 
 ## Repeatable storage and recovery
 
-Generated data stays out of Git. The proposed HDFS layout is:
+Generated data stays out of Git. The published HDFS layout is:
 
 ```text
-/datasets/cse4099/wikipedia/v1/<dataset-id>/articles.jsonl
-/datasets/cse4099/wikipedia/v1/<dataset-id>/manifest.json
+/datasets/wikipedia-topics/<dataset-id>/articles.jsonl
+/datasets/wikipedia-topics/<dataset-id>/manifest.json
 /user/<student>/wikipedia-assignment/<unique-run-id>/...
 ```
 
-The shared dataset path is read-only to students. Each student writes only to
-a unique output path under the student's existing private HDFS home. A restore
-script should be able to read the saved manifest/index, download the pinned
-revisions or restore a locally archived artifact, verify SHA-256, upload both
-files, and verify the HDFS copy. It must refuse to overwrite an existing path.
+The shared dataset path is owned by `hadoop`, with directories 755 and files
+644. This prevents accidental edits under ordinary identities. The simple-auth
+cluster trusts client usernames; these modes are not adversarial isolation.
+The notebook only reads the input and runs analysis on the laptop. Each student writes only to
+a unique output path under the student's existing private HDFS home. The restore script on #32 refetches pinned revisions and verifies SHA-256;
+#33 publishes verified data through a side directory and one rename, refusing
+an existing destination. Store the artifact off the VMs as well: a manifest
+rebuild can fail if a revision is later hidden or deleted. That backup location
+has not yet been selected.
 
 Students should not each crawl Wikipedia during class. One controlled build
 produces a catalog of immutable dataset IDs; students receive or select a
 dataset from that catalog. This limits API load, gives every run auditable
 inputs, and makes VM recovery a data-staging operation instead of a new crawl.
 
-## Student workflow
+## Two analysis paths
+
+The current notebook flow in #35 is **shared HDFS ? verified local copy ?
+local exact analysis on up to 30 articles**. It has been tested with chess
+openings from Noah's account. It is the starter baseline, with explicit
+student-written functions and a separate answer key.
+
+The richer MinHash/LSH workflow below remains the proposed extension. The
+reference Hadoop pipeline ran on volcanoes; that does not mean a complete
+student MinHash/LSH starter package or all classroom steps are implemented.
+Matt should choose whether to require one mode or both.
+
+## Proposed MinHash/LSH student workflow
 
 1. Connect to the controller through the approved university network and run
    the read-only worker, application, HDFS, and quota checks.
@@ -218,36 +254,33 @@ Each student submits:
 9. an AI-use statement identifying generated material the student kept and
    how it was tested and understood.
 
-## Pilot acceptance criteria
+## Acceptance evidence and remaining scope
 
-Before proposing 1 GiB per student, run one end-to-end pilot with two topics:
+The acquisition and Hadoop pilot, shared publication, and second-account
+notebook download are complete at the measured sizes above. The six JSONL
+fields match the proposal. The manifest additionally records per-page depth,
+record hash and build statistics; these are useful acquisition provenance, not
+additional required student article fields. Byte size means the complete
+uncompressed UTF-8 JSONL, including record metadata.
 
-- target 100--500 articles or 25--100 MiB per topic;
-- record category breadth, traversal depth, redirects, duplicates, excluded
-  namespaces, actual bytes, requests, retries, and elapsed time;
-- rebuild from the pinned index and require the same data SHA-256;
-- stage one dataset in shared HDFS and restore it from scratch once;
-- run the toy and topic LSH jobs through real HDFS/YARN;
-- compare local and Hadoop candidates exactly; and
-- estimate storage and rebuild time for 30 and 100 students from measured
-  results, including HDFS replication.
+Confirmed for the pilot:
 
-The pilot should stop and redesign if topic selection cannot reach the target
-without uncontrolled category expansion, two topics have extreme size skew,
-API limits make recovery impractical, or the assignment cannot finish inside
-the available class and cluster budget.
+- API category traversal with a visited set and fixed depth; redirects,
+  disambiguation and empty normalized text excluded by the builder.
+- Deterministic order, pinned text revisions, build-time titles and hashes.
+- Same-file rebuild and HDFS readback; local/Hadoop LSH candidate agreement.
+- Shared read-only publication and a real second-account chess download.
+- Bounded synthetic fixture with hand-checked expected Jaccard answers.
 
-## Open decisions for the joint test
+Still open for the course:
 
-Max's acquisition sample should answer these before the interface is frozen:
+- Final target size and who selects topics; no 1 GiB topic was built.
+- Human topic-relevance/text-cleanup validation.
+- A chosen off-VM artifact backup, beyond manifests and API rebuild.
+- Whether the MinHash/LSH extension, streaming or ML is required.
+- A second topic's full Hadoop run, if the final assignment requires it.
+- Supervisor review and the reviewed integration of #31/#32/#33/#35.
 
-- API category crawl for the pilot, bulk-dump filtering, or both?
-- direct members only, or bounded subcategory traversal?
-- size target by normalized JSON bytes, source bytes, or article count?
-- how are redirects, lists, disambiguation pages, and repeated membership
-  handled?
-- where is the rebuild artifact stored outside the reset-prone VMs?
-- which two categories are neither tiny nor unmanageably broad?
-
-Once those answers are measured, update this README's dataset contract, add a
-small public fixture and manifest, and summarize the decision on issue #30.
+Do not convert these remaining design questions into automatic downloads,
+cluster reruns or an unreviewed change of permissions. The broader repository
+closeout proposal is tracked separately in #36.
