@@ -43,7 +43,23 @@ This is a checkable baseline for a later MinHash/LSH exercise, not an all-pairs
 analysis of a full dump or a recreation of the Week 10 365-candidate experiment.
 Two empty shingle sets score zero by this exercise's explicit convention.
 
-## VM access: configure once in your own terminal
+## VM access: one-time setup, then Run All
+
+To avoid configuring every terminal session, copy
+[`notebook-access.example.json`](docs/notebook-access.example.json) to
+`.local/notebook-access.json` at the repository root. Replace `YOUR_SSH_ALIAS`
+with your private connection alias. If needed, add `SSH_KEY` with your local
+key filename (use forward slashes on Windows). Do not add a password.
+The `.local/` directory is ignored by Git.
+
+After this one-time setup, restart the notebook kernel and click **Run All**.
+It selects VM mode automatically and shows the real dataset ID, verified count,
+hash and source. Correct downloaded data is reused from the verified local
+cache; it does not contact the VM on every rerun. An unconfigured student's
+copy still starts with the offline fixture.
+
+The environment settings below remain supported and override the saved values.
+Use `CSE4099_DATA_MODE=fixture` to select the offline example explicitly.
 
 The instructor must give you:
 

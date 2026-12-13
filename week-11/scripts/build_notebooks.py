@@ -30,9 +30,9 @@ from notebook_support import configured_dataset, exact_pairs, MAX_EXACT_ARTICLES
 '''
 
 DOWNLOAD = '''# This is the data-access cell. Analytics below run on this computer.
-# Default: the four-record synthetic fixture (no connection needed).
-# For real data, set the VM environment variables described in the README
-# before starting Jupyter, then set CSE4099_DATA_MODE=vm.
+# Reads your private .local/notebook-access.json settings if present.
+# With no settings, uses the four-record synthetic fixture (no connection needed).
+# Environment variables override saved settings; see the README for one-time setup.
 # Paste the instructor's public dataset SHA-256 here, or set the environment variable.
 # Fixture mode does not require a trusted external hash; VM mode does.
 EXPECTED_SHA256 = os.environ.get("CSE4099_EXPECTED_SHA256")
@@ -42,6 +42,7 @@ print("Verified articles:", len(articles))
 print("Verified bytes:", manifest["actual_bytes"])
 print("SHA-256:", manifest["articles_sha256"])
 print("Synthetic teaching fixture:", manifest.get("fixture", False))
+print("Source:", "bundled fixture" if manifest.get("fixture") else "VM dataset (verified local copy)")
 print("SHA-256 checked; analytics will use the verified local copy.")
 '''
 

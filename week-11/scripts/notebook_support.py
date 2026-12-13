@@ -177,18 +177,33 @@ def download_dataset(target, remote_root, destination, source_kind="file",
 
 
 def configured_dataset(repo_root, expected_sha256=None):
-    """Default to a synthetic fixture; VM mode must be chosen explicitly."""
+    """Use private saved settings or environment overrides; otherwise use a fixture."""
     repo_root = Path(repo_root)
-    mode = os.environ.get("CSE4099_DATA_MODE", "fixture")
+    settings_path = repo_root / ".local/notebook-access.json"
+    settings = {}
+    if settings_path.exists():
+        if settings_path.stat().st_size > 16384:
+            raise ValueError("Private notebook settings file is too large")
+        settings = json.loads(settings_path.read_text(encoding="utf-8-sig"))
+        allowed = {"DATA_MODE", "SSH_TARGET", "REMOTE_DATASET", "SOURCE_KIND",
+                   "SSH_KEY", "EXPECTED_SHA256"}
+        if (not isinstance(settings, dict) or not set(settings) <= allowed
+                or any(not isinstance(v, str) for v in settings.values())):
+            raise ValueError("Private notebook settings must contain supported string values")
+
+    def setting(name, default=None):
+        return os.environ.get("CSE4099_" + name, settings.get(name, default))
+
+    mode = setting("DATA_MODE", "fixture")
     if mode == "fixture":
         return load_dataset(repo_root / "week-11/tests/fixtures/toy")
     if mode != "vm":
         raise ValueError("CSE4099_DATA_MODE must be fixture or vm")
-    target = os.environ.get("CSE4099_SSH_TARGET", "")
-    remote = os.environ.get("CSE4099_REMOTE_DATASET", "")
-    kind = os.environ.get("CSE4099_SOURCE_KIND", "file")
-    identity = os.environ.get("CSE4099_SSH_KEY")
-    expected_sha256 = expected_sha256 or os.environ.get("CSE4099_EXPECTED_SHA256")
+    target = setting("SSH_TARGET", "")
+    remote = setting("REMOTE_DATASET", "")
+    kind = setting("SOURCE_KIND", "file")
+    identity = setting("SSH_KEY")
+    expected_sha256 = expected_sha256 or setting("EXPECTED_SHA256")
     if not expected_sha256:
         raise ValueError("VM mode needs the instructor's CSE4099_EXPECTED_SHA256")
     # Each remote source has its own cache; never silently reuse another topic.

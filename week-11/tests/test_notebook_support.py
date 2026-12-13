@@ -77,7 +77,33 @@ class DatasetChecks(unittest.TestCase):
     def test_vm_configuration_requires_trusted_hash(self):
         with patch.dict("os.environ", {"CSE4099_DATA_MODE": "vm"}, clear=True):
             with self.assertRaisesRegex(ValueError, "EXPECTED_SHA256"):
-                support.configured_dataset(Path(__file__).resolve().parents[2])
+                support.configured_dataset(Path(self.temporary.name))
+
+    def test_saved_settings_select_vm_without_terminal_environment(self):
+        root = Path(self.temporary.name)
+        (root / ".local").mkdir()
+        settings = {"DATA_MODE": "vm", "SSH_TARGET": "alias", "SOURCE_KIND": "hdfs",
+                    "REMOTE_DATASET": "/datasets/topic", "EXPECTED_SHA256": "a" * 64}
+        (root / ".local/notebook-access.json").write_text(json.dumps(settings))
+        with patch.dict("os.environ", {}, clear=True), patch.object(support, "download_dataset") as download:
+            support.configured_dataset(root)
+            self.assertEqual(download.call_args.args[:2], ("alias", "/datasets/topic"))
+            self.assertEqual(download.call_args.kwargs["expected_sha256"], "a" * 64)
+
+    def test_environment_can_override_saved_vm_mode_for_offline_checks(self):
+        root = Path(self.temporary.name)
+        (root / ".local").mkdir()
+        (root / ".local/notebook-access.json").write_text(json.dumps({"DATA_MODE": "vm"}))
+        with patch.dict("os.environ", {"CSE4099_DATA_MODE": "fixture"}, clear=True), patch.object(support, "load_dataset") as load:
+            support.configured_dataset(root)
+            self.assertEqual(load.call_args.args[0], root / "week-11/tests/fixtures/toy")
+
+    def test_unknown_saved_settings_fail_clearly(self):
+        root = Path(self.temporary.name)
+        (root / ".local").mkdir()
+        (root / ".local/notebook-access.json").write_text(json.dumps({"PASSWORD": "not-supported"}))
+        with self.assertRaisesRegex(ValueError, "supported string"):
+            support.configured_dataset(root)
 
     def test_thirty_record_boundary(self):
         records = [{"article_id": i, "text": "text"} for i in range(30)]
