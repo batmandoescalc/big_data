@@ -37,7 +37,7 @@ independent access example. Matt still decides the final classroom scope.
 
 All four related PRs remain subject to review. Off-VM artifact backup, final
 size/topic policy and required analytics mode are open supervisor decisions.
-The previous 100?500-article / 25?100-MiB suggestion was a planning example,
+The previous 100-500-article / 25-100-MiB suggestion was a planning example,
 not a condition these measurements met. Use the measured small datasets for
 this pilot; no one-GiB topic build or classroom-sized run is claimed.
 
@@ -73,7 +73,7 @@ article-text exercise.
 | `week-04/scripts/{shingle,minhash,lsh}.py` and Hadoop banding | Instructor reference, deterministic hashes, toy expected results, and candidate canonicalization. | The Week 4 loader assumes three Apollo files and fixed word windows, not one record per Wikipedia article. |
 | `week-05/scripts/fetch_wikipedia.py` | Pinned dump-status metadata, checksums, bounded part selection, retryable downloads, and manifests. | It selects sequential article-dump parts, not pages belonging to a topic. |
 | `week-05/scripts/prepare_wikipedia.py` | Streaming bzip2/XML parsing, complete-record size targets, Unicode handling, and SHA-256 evidence. | Its TSV records omit title and revision ID and group by namespace rather than topic. |
-| `week-08/scripts/download_pageviews.py` | Polite resumable downloads and per-file hashes. | Pageview rows contain hourly counts, not article text or topic membership. |
+| `week-08/scripts/download_pageviews.py` | Resumable hourly downloads. A frozen size/hash manifest is still needed to reproduce a historical upstream publication. | Pageview rows contain hourly counts, not article text or topic membership. |
 | Week 9 capacity/concurrency evidence | Conservative submission rules and a reason to avoid a class-sized controller burst. | It does not establish storage or runtime for individualized topic datasets. |
 
 The new Week 10 builder in #32 answers the acquisition question for these small
@@ -165,7 +165,7 @@ inputs, and makes VM recovery a data-staging operation instead of a new crawl.
 
 ## Two analysis paths
 
-The current notebook flow in #35 is **shared HDFS ? verified local copy ?
+The current notebook flow in #35 is **shared HDFS -> verified local copy ->
 local exact analysis on up to 30 articles**. It has been tested with chess
 openings from Noah's account. It is the starter baseline, with explicit
 student-written functions and a separate answer key.
