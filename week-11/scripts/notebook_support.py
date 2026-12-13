@@ -17,10 +17,20 @@ import tempfile
 
 MAX_DATA_BYTES = 64 * 1024 * 1024
 MAX_MANIFEST_BYTES = 8 * 1024 * 1024
+MAX_EXACT_ARTICLES = 30
 FIELDS = {"article_id", "revision_id", "title", "topic", "source_url", "text"}
 
 
-def load_dataset(directory, max_bytes=MAX_DATA_BYTES):
+def verify_expected_hash(manifest, expected_sha256):
+    """Compare with an instructor-provided fingerprint, not only the fetched recipe."""
+    if expected_sha256 is not None:
+        if not re.fullmatch(r"[0-9a-f]{64}", expected_sha256):
+            raise ValueError("Expected SHA-256 must be 64 lowercase hexadecimal characters")
+        if manifest.get("articles_sha256") != expected_sha256:
+            raise ValueError("Dataset differs from the instructor's expected SHA-256")
+
+
+def load_dataset(directory, max_bytes=MAX_DATA_BYTES, expected_sha256=None):
     """Verify size, hash, schema, unique IDs and count before returning records."""
     directory = Path(directory)
     manifest_path = directory / "manifest.json"
@@ -28,6 +38,7 @@ def load_dataset(directory, max_bytes=MAX_DATA_BYTES):
     if manifest_path.stat().st_size > MAX_MANIFEST_BYTES:
         raise ValueError("Manifest exceeds the notebook limit")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    verify_expected_hash(manifest, expected_sha256)
     if manifest.get("schema_version") != 1:
         raise ValueError("Unsupported manifest schema_version")
     expected_bytes = manifest.get("actual_bytes")
@@ -129,7 +140,8 @@ def _fetch_file(command, destination, limit, timeout):
 
 
 def download_dataset(target, remote_root, destination, source_kind="file",
-                     identity=None, timeout=180, max_bytes=MAX_DATA_BYTES):
+                     identity=None, timeout=180, max_bytes=MAX_DATA_BYTES,
+                     expected_sha256=None):
     """Download to a new directory, validate, and retain only a verified result.
 
     A complete existing destination is checked and reused. A partial/different
@@ -137,7 +149,7 @@ def download_dataset(target, remote_root, destination, source_kind="file",
     """
     destination = Path(destination)
     if destination.exists():
-        return load_dataset(destination, max_bytes)
+        return load_dataset(destination, max_bytes, expected_sha256)
     if shutil.which("ssh") is None:
         raise RuntimeError("Install the OpenSSH client before using VM mode")
     # Validate all configuration before opening an SSH connection.
@@ -149,11 +161,12 @@ def download_dataset(target, remote_root, destination, source_kind="file",
         _fetch_file(commands["manifest.json"], staging / "manifest.json",
                     MAX_MANIFEST_BYTES, timeout)
         manifest = json.loads((staging / "manifest.json").read_text(encoding="utf-8"))
+        verify_expected_hash(manifest, expected_sha256)
         size = manifest.get("actual_bytes")
         if type(size) is not int or not 0 < size <= max_bytes:
             raise ValueError("Remote dataset is too large or has an invalid size")
         _fetch_file(commands["articles.jsonl"], staging / "articles.jsonl", size, timeout)
-        result = load_dataset(staging, max_bytes)
+        result = load_dataset(staging, max_bytes, expected_sha256)
         # mkdir is exclusive on all supported platforms; never replace another run.
         destination.mkdir()
         for name in commands:
@@ -163,7 +176,7 @@ def download_dataset(target, remote_root, destination, source_kind="file",
         shutil.rmtree(staging)
 
 
-def configured_dataset(repo_root):
+def configured_dataset(repo_root, expected_sha256=None):
     """Default to a synthetic fixture; VM mode must be chosen explicitly."""
     repo_root = Path(repo_root)
     mode = os.environ.get("CSE4099_DATA_MODE", "fixture")
@@ -175,13 +188,17 @@ def configured_dataset(repo_root):
     remote = os.environ.get("CSE4099_REMOTE_DATASET", "")
     kind = os.environ.get("CSE4099_SOURCE_KIND", "file")
     identity = os.environ.get("CSE4099_SSH_KEY")
+    expected_sha256 = expected_sha256 or os.environ.get("CSE4099_EXPECTED_SHA256")
+    if not expected_sha256:
+        raise ValueError("VM mode needs the instructor's CSE4099_EXPECTED_SHA256")
     # Each remote source has its own cache; never silently reuse another topic.
     source_id = hashlib.sha256((target + "\n" + kind + "\n" + remote).encode()).hexdigest()[:16]
     destination = repo_root / "data/week-11" / source_id
-    return download_dataset(target, remote, destination, kind, identity)
+    return download_dataset(target, remote, destination, kind, identity,
+                            expected_sha256=expected_sha256)
 
 
-def exact_pairs(articles, shingle_function, jaccard_function, limit=50):
+def exact_pairs(articles, shingle_function, jaccard_function, limit=MAX_EXACT_ARTICLES):
     """Bound the all-pairs reference explicitly; never run it over a full dump."""
     from itertools import combinations
 

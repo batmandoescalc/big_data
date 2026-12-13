@@ -26,17 +26,21 @@ ROOT = next((p for p in [Path.cwd(), *Path.cwd().parents]
 if ROOT is None:
     raise RuntimeError("Open the notebook inside your cloned big_data repository")
 sys.path.insert(0, str(ROOT / "week-11/scripts"))
-from notebook_support import configured_dataset, exact_pairs
+from notebook_support import configured_dataset, exact_pairs, MAX_EXACT_ARTICLES
 '''
 
 DOWNLOAD = '''# This is the data-access cell. Analytics below run on this computer.
 # Default: the four-record synthetic fixture (no connection needed).
 # For real data, set the VM environment variables described in the README
 # before starting Jupyter, then set CSE4099_DATA_MODE=vm.
-manifest, articles = configured_dataset(ROOT)
+# Paste the instructor's public dataset SHA-256 here, or set the environment variable.
+# Fixture mode does not require a trusted external hash; VM mode does.
+EXPECTED_SHA256 = os.environ.get("CSE4099_EXPECTED_SHA256")
+manifest, articles = configured_dataset(ROOT, expected_sha256=EXPECTED_SHA256)
 print("Dataset:", manifest["dataset_id"])
 print("Verified articles:", len(articles))
 print("Verified bytes:", manifest["actual_bytes"])
+print("SHA-256:", manifest["articles_sha256"])
 print("Synthetic teaching fixture:", manifest.get("fixture", False))
 print("SHA-256 checked; analytics will use the verified local copy.")
 '''
@@ -94,7 +98,7 @@ ANALYTICS = '''pairs = None
 if IMPLEMENTED:
     # All-pairs grows as n*(n-1)/2. Use only the first 30 records, at most 435 pairs.
     # This is a bounded prefix sample, NOT a random or representative sample.
-    sample = articles[:30]
+    sample = articles[:MAX_EXACT_ARTICLES]
     pairs = exact_pairs(sample, shingles, jaccard)
     print("Articles compared:", len(sample), "Pairs:", len(pairs))
     titles = {row["article_id"]: row["title"] for row in sample}

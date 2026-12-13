@@ -37,9 +37,10 @@ and a new private HDFS location. Both read-only download modes retrieved and
 validated it locally. No Hadoop job, permission change, provisioning action,
 deletion of an existing dataset, or Wikipedia crawl was needed.
 
-The real topic data is in Max's private account. Noah's ordinary account could
-not traverse that HDFS path. This is an expected access boundary, not a broken
-notebook. Shared classroom access remains pending Max's approved path/catalog.
+At the December 7 audit, the topic data was private. That historical boundary
+was expected. Max published shared HDFS datasets on December 10; Noah verified
+shared chess openings through his own account on December 13. The old private
+homes did not need broader permissions.
 
 ## Notebook verification
 
@@ -60,5 +61,10 @@ notebook. Shared classroom access remains pending Max's approved path/catalog.
   checks passed** on Python 3.12.3. Notebook kernels ran on Windows Python 3.13.
 
 Executed outputs and private connection values stay in ignored local paths.
-Password-only authentication and a second student's shared real-topic download
-are not tested; the instructions describe the required manual steps and limits.
+The December 13 update executed both the key and completed-student notebook on
+the shared real chess dataset: 183 articles, 1,481,971 bytes, expected SHA-256
+`9f1e378bd7dbf5be2f7e981567479a672b249e6e13337d9259aa227453d71141`.
+The analysis used a 30-record prefix (435 comparisons), not the full-corpus
+volcano accuracy experiment. The trusted expected hash is now required in VM
+mode, including when reusing a cache. Password-only authentication remains
+untested. Off-VM artifact backup and course-scope decisions remain open.

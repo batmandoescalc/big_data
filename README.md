@@ -10,7 +10,8 @@ The initial work connects the distributed-file-system and MapReduce concepts in
 The current draft adds a [student notebook](week-11/README.md): download a
 verified dataset from a VM, then analyze it on the student's own computer.
 It includes an offline fixture, unfinished student functions and a separate
-instructor key. Shared access to the real topic datasets is still pending.
+instructor key. Shared chess-openings access was verified from a second real
+student account on December 13; see the Week 11 instructions for settings.
 The Week 10 acquisition/Hadoop pilot remains under review in
 [#31](https://github.com/batmandoescalc/big_data/pull/31),
 [#32](https://github.com/batmandoescalc/big_data/pull/32) and

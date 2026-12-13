@@ -35,6 +35,7 @@ def main():
             ("student-completed", completed, "fixture")]
     if args.vm:
         runs.append(("instructor-vm", copy.deepcopy(key), "vm"))
+        runs.append(("student-completed-vm", copy.deepcopy(completed), "vm"))
     original = os.environ.get("CSE4099_DATA_MODE")
     try:
         with tempfile.TemporaryDirectory() as tmp:

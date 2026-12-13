@@ -14,9 +14,11 @@ format while leaving the existing Hadoop experiment intact.
 - [Access helper](scripts/notebook_support.py): read-only SSH file/HDFS reads,
   bounded downloads and manifest validation; Python standard library only.
 
-This is a draft teaching template. The bundled four-record fixture is original
-synthetic text, not a Wikipedia dataset. The shared course path still needs to
-be supplied; a successful private-account transfer is not proof of class access.
+The bundled four-record fixture is original synthetic text, not Wikipedia data.
+Real topic datasets are now on shared HDFS under
+`/datasets/wikipedia-topics/<dataset-id>/`. The second-real-account test used
+chess openings; its settings and verification are below. Course policy and
+off-VM artifact backup remain supervisor decisions.
 
 ## Start without VM access
 
@@ -67,8 +69,9 @@ PowerShell:
 ```powershell
 $env:CSE4099_DATA_MODE = 'vm'
 $env:CSE4099_SSH_TARGET = 'YOUR_SSH_ALIAS'
-$env:CSE4099_REMOTE_DATASET = '/approved/absolute/dataset/path'
-$env:CSE4099_SOURCE_KIND = 'file'  # or 'hdfs'
+$env:CSE4099_REMOTE_DATASET = '/datasets/wikipedia-topics/enwiki-chess-openings-9f1e378bd7db'
+$env:CSE4099_SOURCE_KIND = 'hdfs'
+$env:CSE4099_EXPECTED_SHA256 = '9f1e378bd7dbf5be2f7e981567479a672b249e6e13337d9259aa227453d71141'
 # Optional when your SSH config/agent does not select the right key:
 $env:CSE4099_SSH_KEY = "$env:USERPROFILE/.ssh/YOUR_KEY_FILENAME"
 python -m notebook
@@ -85,8 +88,10 @@ It verifies bytes, SHA-256, schema, IDs and count. Correct cached data is reused
 changed/partial caches fail rather than being overwritten. For a changed dataset
 at the same source, use a new versioned source path and dataset ID.
 The default data limit is 64 MiB and transfer timeout is 180 seconds per file.
-The manifest establishes internal consistency; obtain its expected identity/hash
-from the instructor rather than treating any server-supplied manifest as trusted.
+VM mode requires the trusted expected hash, either through the environment
+variable above or `EXPECTED_SHA256` in the data-access cell. It is checked
+against the downloaded manifest and bytes, including on cache reuse. Obtain it
+from the instructor rather than trusting a server-supplied manifest alone.
 
 ## If your university account uses a password
 
@@ -101,7 +106,8 @@ that directory in the data cell with:
 
 ```python
 from notebook_support import load_dataset
-manifest, articles = load_dataset(Path('YOUR_LOCAL_DATASET_FOLDER'))
+manifest, articles = load_dataset(Path('YOUR_LOCAL_DATASET_FOLDER'),
+                                  expected_sha256='INSTRUCTOR_PROVIDED_SHA256')
 ```
 
 For HDFS-only data, ask for an approved VM export/download path or authorized
@@ -122,6 +128,21 @@ Four records give six comparisons and three pairs at the 0.5 threshold.
 Park and Garden each contain seven shingles: six overlap and eight occur in
 their union. These are fixture-specific answers, not expected real-topic scores.
 
+## Shared chess-openings example
+
+| Check | Expected value |
+| --- | --- |
+| Dataset ID | `enwiki-chess-openings-9f1e378bd7db` |
+| Source | HDFS shared read-only topic folder |
+| Records | 183 |
+| `articles.jsonl` bytes | 1,481,971 |
+| SHA-256 | `9f1e378bd7dbf5be2f7e981567479a672b249e6e13337d9259aa227453d71141` |
+
+The notebook downloads and verifies all 183 records. Its exact analytics uses
+only the first **30**, producing **435** comparisons. Both the helper default
+and the notebook use `MAX_EXACT_ARTICLES = 30`. This prefix is not a random
+sample or an accuracy evaluation of the full topic's LSH candidates.
+
 ## Checks and remaining integration
 
 Run `python -m unittest discover -s week-11/tests -v` for helper behavior tests.
@@ -130,25 +151,22 @@ For real notebook execution, install `nbformat`, `nbclient` and `ipykernel`, the
 run `python week-11/scripts/check_notebooks.py`. That command checks the blank
 starter, instructor key and completed-student path with real notebook kernels.
 
-Max's integration checklist:
+Max published the three topic datasets and tested ordinary-client read/write
+permissions in #33. Noah then ran the notebook through his own account against
+shared chess openings on December 13: the expected identity/hash/count/bytes
+matched, and the completed analysis executed locally. No new Hadoop job,
+permission change or Wikipedia download was needed.
 
-- Provide an approved shared read-only location for both dataset files. A VM
-  filesystem export is simplest for interactive downloads; HDFS also works with
-  the helper when the student identity has read/traverse access.
-- Record the source kind, versioned path, dataset ID, expected hash and byte size
-  in the course catalog. Keep private endpoint/account details in private access
-  instructions. Use a dataset below this notebook's size limit.
-- Give a second ordinary student account access and test its download. Do not
-  assume access to an owner's private home proves shared availability.
-- Supply off-VM backup/recovery and the dataset attribution/license information.
-- After that, rerun the same notebooks against the shared real topic. This work
-  does not change permissions or choose a shared administrative location.
+The blank starter, key and completed-student copy also execute in fresh fixture
+kernels. For the real-data check run `check_notebooks.py --vm` with the settings
+above; it exercises both the instructor and completed-student paths.
 
-December 7 verification: all 169 repository tests and 14 shell checks passed
-in WSL. The blank starter, instructor key and completed-student copy executed
-in fresh Windows notebook kernels. The instructor notebook also downloaded the
-synthetic fixture through live SSH; the HDFS download mode was checked separately.
-The real shared-topic dataset remains pending. See the audit below for details.
+Remaining course decisions: off-VM artifact backup, final assignment size and
+topic policy, and whether MinHash/LSH is a required extension. Password-only
+authentication is documented but has not been tested; key authentication works.
+The read-only HDFS permissions prevent accidental writes under ordinary client
+identities; this simple-auth cluster does not provide adversarial identity
+isolation. See #33 for that limitation.
 
 For Wiki audit findings and verification scope, see
 [documentation audit](docs/wiki-audit.md). Related issue:

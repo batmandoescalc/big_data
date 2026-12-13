@@ -62,7 +62,26 @@ class DatasetChecks(unittest.TestCase):
 
     def test_all_pairs_is_bounded(self):
         with self.assertRaisesRegex(ValueError, "limited"):
-            support.exact_pairs([{}] * 51, lambda x, k: set(), lambda a, b: 0)
+            support.exact_pairs([{}] * 31, lambda x, k: set(), lambda a, b: 0)
+
+    def test_trusted_hash_rejects_consistent_but_wrong_dataset(self):
+        with self.assertRaisesRegex(ValueError, "instructor"):
+            support.load_dataset(self.root, expected_sha256="0" * 64)
+        expected = json.loads((self.root / "manifest.json").read_text())["articles_sha256"]
+        self.assertEqual(len(support.load_dataset(self.root, expected_sha256=expected)[1]), 4)
+
+    def test_cache_cannot_bypass_trusted_hash(self):
+        with self.assertRaisesRegex(ValueError, "instructor"):
+            support.download_dataset("alias", "/data/x", self.root, expected_sha256="0" * 64)
+
+    def test_vm_configuration_requires_trusted_hash(self):
+        with patch.dict("os.environ", {"CSE4099_DATA_MODE": "vm"}, clear=True):
+            with self.assertRaisesRegex(ValueError, "EXPECTED_SHA256"):
+                support.configured_dataset(Path(__file__).resolve().parents[2])
+
+    def test_thirty_record_boundary(self):
+        records = [{"article_id": i, "text": "text"} for i in range(30)]
+        self.assertEqual(len(support.exact_pairs(records, lambda x, k: {x}, lambda a, b: 1)), 435)
 
 
 class TransportChecks(unittest.TestCase):
