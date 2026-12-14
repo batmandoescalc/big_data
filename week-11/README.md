@@ -22,6 +22,32 @@ off-VM artifact backup remain supervisor decisions.
 
 ## Start without VM access
 
+### Pick your own Wikipedia topic (meeting demo)
+
+Open the [topic notebook](notebooks/choose-a-wikipedia-topic.ipynb), edit
+`CATEGORY` and `MAX_KIB` in the first code cell, then run all cells. This
+standalone example needs internet access and Python with Git installed. It
+downloads a pinned, hash-checked copy of [Max's builder from PR #32](https://github.com/batmandoescalc/big_data/pull/32)
+and collects English Wikipedia articles directly in the selected category.
+Run locally in Jupyter, or upload the notebook file to Colab to try it there.
+The timed runs below used local Jupyter. The ZIP includes the article text,
+revision links and manifest. Download the ZIP before closing a hosted runtime.
+
+| Category (256 KiB cap) | Articles | Article file | Collection time | Pairs compared |
+| --- | ---: | ---: | ---: | ---: |
+| Dog breeds | 5 | 35,445 bytes | 6.6 s | 10 |
+| Sorting algorithms | 34 | 249,025 bytes | 6.9 s | 435 |
+
+These December 14 runs used live Wikipedia and an empty cache. The cap is a
+maximum, and the demo searches only the named category. The analysis finds
+the longest article by word count and ranks pairs from the first 30 articles
+by similarity of word frequencies. For example, *Dog breed* and
+*Hypoallergenic dog breed* scored 0.867 on a 0 to 1 scale. Shared common words
+also affect the score. The timings apply to collection for these two small
+samples. Classroom-scale downloads and a target of 1 GiB still need testing.
+
+### Run the student assignment with practice data
+
 Clone this PR branch (or its merged successor), keep the repository structure,
 and install a notebook frontend in a virtual environment. For example:
 
