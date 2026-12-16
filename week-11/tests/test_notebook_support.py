@@ -116,11 +116,38 @@ class DatasetChecks(unittest.TestCase):
             support.configured_dataset(root)
             self.assertEqual(load.call_args.args[0], root / "week-11/tests/fixtures/toy")
 
+    def test_practice_works_with_broken_settings_and_keeps_them_intact(self):
+        root = Path(self.temporary.name)
+        shutil.copytree(self.root, root / "week-11/tests/fixtures/toy")
+        settings = root / ".local/notebook-access.json"
+        settings.parent.mkdir()
+        settings.write_bytes(b'{"DATA_MODE":')
+        with patch.dict("os.environ", {"CSE4099_DATA_MODE": "fixture"}, clear=True):
+            manifest, records = support.configured_dataset(root)
+        self.assertEqual((manifest["dataset_id"], len(records)), ("synthetic-dogs-v1", 4))
+        self.assertEqual(settings.read_bytes(), b'{"DATA_MODE":')
+
+    def test_invalid_settings_explain_the_fix_before_downloading(self):
+        root = Path(self.temporary.name)
+        settings = root / ".local/notebook-access.json"
+        settings.parent.mkdir()
+        example = (Path(__file__).parents[1] / "docs/notebook-access.example.json").read_text(encoding="utf-8")
+        cases = [(example.replace('"', "“", 1), r"notebook-access.json.*line 2.*curly"),
+                 (example.replace(",", "", 1), r"notebook-access.json.*line 3.*comma"),
+                 (example, "Replace YOUR_SSH_ALIAS")]
+        for text, message in cases:
+            with self.subTest(message=message), patch.dict("os.environ", {}, clear=True):
+                settings.write_text(text, encoding="utf-8")
+                with patch.object(support, "download_dataset") as download:
+                    with self.assertRaisesRegex(ValueError, message):
+                        support.configured_dataset(root)
+                    download.assert_not_called()
+
     def test_unknown_saved_settings_fail_clearly(self):
         root = Path(self.temporary.name)
         (root / ".local").mkdir()
         (root / ".local/notebook-access.json").write_text(json.dumps({"PASSWORD": "not-supported"}))
-        with self.assertRaisesRegex(ValueError, "supported string"):
+        with patch.dict("os.environ", {}, clear=True), self.assertRaisesRegex(ValueError, "supported string"):
             support.configured_dataset(root)
 
     def test_thirty_record_boundary(self):
