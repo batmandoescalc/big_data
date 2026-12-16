@@ -22,7 +22,7 @@ DATASET = "enwiki-volcanoes-051d668567be"
 REPO = Path(__file__).resolve().parents[3]
 MANIFEST = REPO / "week-10" / "manifests" / (DATASET + ".json")
 EXPECTED_PAIRS = REPO / "week-10" / "tests" / "fixtures" / "volcanoes-pairs.tsv"
-LOCAL = REPO / "my-data" / DATASET
+LOCAL = REPO / "data" / "week-10" / DATASET
 HDFS = "week-10/volcanoes"  # relative HDFS paths start at your own HDFS home
 WEEK4 = REPO / "week-04" / "scripts"
 
@@ -59,11 +59,21 @@ def require_free_cluster():
     require(b"RUNNING] and tags: []):0" in applications, "the cluster answers and no other job is running")
 
 
+def streaming_jar():
+    home = os.environ.get("HADOOP_HOME")
+    if not home:
+        sys.exit("Set HADOOP_HOME by sourcing /etc/profile.d/hadoop.sh first.")
+    jars = glob.glob(home + "/share/hadoop/tools/lib/hadoop-streaming-*.jar")
+    if len(jars) != 1:
+        sys.exit("Expected one Hadoop Streaming jar under HADOOP_HOME, found {}".format(len(jars)))
+    return jars[0]
+
+
 def hadoop_job(name, *arguments):
     """Run one Streaming job and return its output lines, sorted."""
     require_free_cluster()
     output = "week-10/{}-{}".format(name, time.strftime("%Y%m%d-%H%M%S"))
-    jar = glob.glob(os.environ["HADOOP_HOME"] + "/share/hadoop/tools/lib/hadoop-streaming-*.jar")[0]
+    jar = streaming_jar()
     # The shared staging folder is not writable by students, so stage at home.
     staging = "/user/{}/.staging".format(read("id", "-un").decode().strip())
     run("hadoop", "jar", jar, "-D", "yarn.app.mapreduce.am.staging-dir=" + staging, *arguments,
@@ -76,6 +86,7 @@ def hadoop_job(name, *arguments):
 def main():
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
 
+    streaming_jar()
     step("1 of 5: is the cluster free?")
     require_free_cluster()
 
@@ -100,7 +111,7 @@ def main():
     require([int(line) for line in lines] == [manifest["article_count"]],
             "Hadoop counted {} articles".format(manifest["article_count"]))
 
-    step("5 of 5: find near-duplicate articles with MinHash and LSH")
+    step("5 of 5: find candidate pairs with MinHash and LSH")
     scripts = [REPO / "week-10/scripts/hadoop/article_mapper.py", WEEK4 / "shingle.py",
                WEEK4 / "minhash.py", WEEK4 / "lsh.py", WEEK4 / "hadoop/lsh_reducer.py"]
     # 3-word shingles, 25 bands of 4 rows, seed 4099: the Week 4 settings.

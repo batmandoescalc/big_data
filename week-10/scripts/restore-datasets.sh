@@ -27,7 +27,7 @@ for manifest in "${manifests[@]}"; do
   out="$out_root/$dataset_id"
   if [ -e "$out/articles.jsonl" ]; then
     have_sha="$(sha256sum "$out/articles.jsonl" 2>/dev/null | cut -d' ' -f1)"
-    if [ "$have_sha" = "$want_sha" ]; then
+    if [ "$have_sha" = "$want_sha" ] && cmp -s "$manifest" "$out/manifest.json"; then
       echo "already restored $dataset_id"
       continue
     fi

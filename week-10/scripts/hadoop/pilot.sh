@@ -16,7 +16,7 @@ dataset=enwiki-volcanoes-051d668567be
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 manifest="$repo/week-10/manifests/$dataset.json"
 student="$HOME/week10"
-articles="$student/my-data/$dataset/articles.jsonl"
+articles="$student/data/week-10/$dataset/articles.jsonl"
 expected_pairs="$repo/week-10/tests/fixtures/volcanoes-pairs.tsv"
 
 step=""
@@ -84,7 +84,7 @@ look() {
   done
   check "fsck finds no damaged folder" "$healthy healthy, $damaged damaged, $unreadable not fully readable" \
     [ "$damaged" = 0 -a "$healthy" -gt 0 ]
-  check "HDFS free space [2.90 TB]" "$free" [ "${free%% *}" -gt 1000000000 ]
+  check "HDFS free space [2.90 TiB]" "$free" [ "${free%% *}" -gt 1000000000 ]
   check "Your HDFS home exists" "$(hdfs dfs -test -d . && echo yes)" hdfs dfs -test -d .
   echo "INFO  Under-replicated blocks [80]: ${under:-could not read}"
   facts="${workers} workers | ${running:-?} apps | free ${free:-?} | missing ${missing:-?} | corrupt ${corrupt:-?} | fsck $healthy healthy $damaged damaged $unreadable unread | under-replicated ${under:-?}"
