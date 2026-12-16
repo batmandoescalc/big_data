@@ -128,8 +128,8 @@ def _fetch_file(command, destination, limit, timeout):
                 raise TimeoutError("SSH transfer timed out; check network/access and retry")
             if code:
                 # Do not copy private authentication output into notebook results.
-                raise RuntimeError("SSH read failed (exit {}). Check access in a terminal; "
-                                   "the notebook needs noninteractive key/agent authentication."
+                raise RuntimeError("SSH read failed (exit {}). Test login without a prompt "
+                                   "in a terminal, then check the dataset path and read access."
                                    .format(code))
         finally:
             timer.cancel()

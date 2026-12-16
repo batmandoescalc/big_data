@@ -155,6 +155,13 @@ class TransportChecks(unittest.TestCase):
                 support._fetch_file([sys.executable, "-c", "import time; time.sleep(10)"],
                                     Path(tmp) / "result", 10, 0.1)
 
+    def test_read_failure_mentions_the_path_and_keeps_ssh_details_private(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            command = [sys.executable, "-c", "import sys; sys.exit('private detail')"]
+            with self.assertRaisesRegex(RuntimeError, "path") as error:
+                support._fetch_file(command, Path(tmp) / "result", 10, 10)
+            self.assertNotIn("private detail", str(error.exception))
+
     def test_failed_transfer_leaves_no_final_cache(self):
         with tempfile.TemporaryDirectory() as tmp:
             destination = Path(tmp) / "cache"

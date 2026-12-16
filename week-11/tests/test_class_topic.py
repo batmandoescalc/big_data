@@ -1,6 +1,6 @@
 """Run the instructor commands without Wikipedia, SSH or a cluster."""
 
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import hashlib
 import io
 import json
@@ -47,7 +47,9 @@ class ClassTopicTests(unittest.TestCase):
         output = self.invoke("review", self.folder)
         for value in (self.name, "Park", self.digest, "711", "4 articles"):
             self.assertIn(value, output)
-        settings = json.loads(self.invoke("settings", self.recipe))
+        with redirect_stderr(io.StringIO()):
+            settings = json.loads(self.invoke("settings", self.recipe))
+            self.assertEqual(settings, json.loads(self.invoke("settings", self.folder)))
         self.assertEqual(settings["REMOTE_DATASET"], "/datasets/wikipedia-topics/" + self.name)
         self.assertEqual(settings["EXPECTED_SHA256"], self.digest)
         self.run_command.assert_not_called()
@@ -55,7 +57,21 @@ class ClassTopicTests(unittest.TestCase):
     def test_existing_chess_reproduces_student_settings(self):
         recipe = next((WEEK.parent / "week-10/manifests").glob("enwiki-chess-openings-*.json"))
         example = json.loads((WEEK / "docs/notebook-access.example.json").read_text())
-        self.assertEqual(json.loads(self.invoke("settings", recipe)), example)
+        message = io.StringIO()
+        with redirect_stderr(message):
+            self.assertEqual(json.loads(self.invoke("settings", recipe)), example)
+        self.assertIn("183 articles", message.getvalue())
+        self.assertIn("1481971 bytes", message.getvalue())
+        self.assertIn(recipe.stem, message.getvalue())
+        self.run_command.assert_not_called()
+
+    def test_settings_refuse_a_manifest_the_class_cannot_use(self):
+        for field, value in (("fixture", True), ("article_count", 1),
+                             ("actual_bytes", 64 * 1024 * 1024 + 1), ("schema_version", 2)):
+            with self.subTest(field=field):
+                self.recipe.write_text(json.dumps({**self.m, field: value}))
+                with self.assertRaisesRegex(SystemExit, "version 1 manifest"):
+                    self.invoke("settings", self.recipe)
         self.run_command.assert_not_called()
 
     def test_wrong_hash_unsafe_topic_or_damaged_articles_stop_before_staging(self):
@@ -87,6 +103,12 @@ class ClassTopicTests(unittest.TestCase):
     @patch("builtins.input", return_value="")
     def test_cancel_does_not_touch_hdfs(self, _):
         with self.assertRaises(SystemExit):
+            self.invoke("publish", self.folder)
+        self.run_command.assert_not_called()
+
+    @patch("builtins.input", side_effect=EOFError)
+    def test_no_input_also_cancels_before_staging(self, _):
+        with self.assertRaisesRegex(SystemExit, "Cancelled before staging"):
             self.invoke("publish", self.folder)
         self.run_command.assert_not_called()
 

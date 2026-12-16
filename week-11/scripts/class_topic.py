@@ -7,7 +7,7 @@ import re
 import subprocess
 import sys
 
-from notebook_support import MAX_EXACT_ARTICLES, load_dataset
+from notebook_support import MAX_DATA_BYTES, MAX_EXACT_ARTICLES, load_dataset
 
 PUBLISHER = Path(__file__).resolve().parents[2] / "week-10/scripts/hadoop/publish-to-shelf.sh"
 SHELF = "/datasets/wikipedia-topics/"
@@ -22,6 +22,10 @@ def settings(manifest):
             or not re.fullmatch(r"[0-9a-f]{64}", digest)
             or name != f"enwiki-{topic}-{digest[:12]}"):
         raise ValueError("Check the topic, dataset ID and SHA-256 in the instructor manifest")
+    if (manifest.get("schema_version") != 1 or manifest.get("fixture")
+            or type(manifest.get("article_count")) is not int or manifest["article_count"] < 2
+            or type(manifest.get("actual_bytes")) is not int or not 0 < manifest["actual_bytes"] <= MAX_DATA_BYTES):
+        raise ValueError("Need a version 1 manifest with at least two articles and up to 64 MiB of data")
     return {
         "DATA_MODE": "vm",
         "SSH_TARGET": "YOUR_SSH_ALIAS",
@@ -39,14 +43,16 @@ def main(argv=None):
     folder = args.path
     try:
         if args.action == "settings":
-            manifest = json.loads(folder.read_text(encoding="utf-8"))
-            print(json.dumps(settings(manifest), indent=2))
+            recipe = folder / "manifest.json" if folder.is_dir() else folder
+            manifest = json.loads(recipe.read_text(encoding="utf-8"))
+            config = settings(manifest)
+            print(f"{manifest['dataset_id']}  |  {manifest['article_count']} articles  |  "
+                  f"{manifest['actual_bytes']} bytes", file=sys.stderr)
+            print(json.dumps(config, indent=2))
             return
 
         manifest, articles = load_dataset(folder)
         config = settings(manifest)
-        if len(articles) < 2:
-            raise ValueError("Need at least two articles to compare. Try a larger collection.")
         if any(row["topic"] != manifest["topic"] for row in articles):
             raise ValueError("Article topic differs from the manifest")
 
@@ -71,8 +77,10 @@ def main(argv=None):
         subprocess.run(["bash", PUBLISHER, stage, name, digest, size], check=True)
     except subprocess.CalledProcessError as exc:
         sys.exit(f"Stopped at {exc.cmd[0]}. Inspect the output and existing folders before retrying.")
-    except (OSError, ValueError, KeyError, TypeError, EOFError) as exc:
-        sys.exit(f"Cannot {args.action} {folder}: {exc}")
+    except EOFError:
+        sys.exit("Cancelled before staging.")
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        sys.exit(f"Check {folder}: {exc}")
 
 
 if __name__ == "__main__":
