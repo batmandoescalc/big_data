@@ -1,6 +1,7 @@
 # Four-node cluster setup
 
-This procedure builds the university-authorized teaching cluster. Keep actual
+Sections 1–4 document the original fresh-node setup. The teaching cluster
+is already provisioned. For student work skip to [Using the installed cluster](#using-the-installed-cluster). Keep actual
 hostnames, addresses, account names, keys, fingerprints, and authentication
 transcripts outside version control. Use the same hostname list, software
 version, ports, and data path on all four machines.
@@ -96,18 +97,16 @@ the single controller is not highly available.
 
 ## Using the installed cluster
 
-After SSH login to the controller, start the current Hadoop service-account
-shell and inspect the cluster:
+Log into the controller with your authorized student account. Check for
+three live DataNodes, no missing or corrupt blocks and three running
+NodeManagers. Stop and report an unhealthy cluster or a missing HDFS home.
 
 ```bash
-sudo -u hadoop bash -l
-hdfs dfs -ls /tmp/poc
+source /etc/profile.d/hadoop.sh
+hdfs dfsadmin -report
 yarn node -list
+hdfs dfs -ls "/user/$USER"
 ```
-
-The `/tmp/poc` path in an `hdfs dfs` command belongs to HDFS, not the VM's local
-`/tmp` directory. Sample input and output from the successful acceptance run
-are retained there. `exit` leaves the service-account shell.
 
 ## Local validation
 

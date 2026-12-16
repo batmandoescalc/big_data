@@ -1,0 +1,86 @@
+# Week 10: Wikipedia topics and article similarity
+
+Can we rebuild a topic dataset and get the same candidate pairs locally and
+on Hadoop? **Yes for volcanoes.** Both runs found the same 365 MinHash/LSH
+candidates. Checking the 3,406 articles with exact Jaccard similarity showed
+why a candidate still needs verification.
+
+## Start offline
+
+From the repository root on Linux or WSL, use Python 3.9+ and Bash.
+
+```bash
+python3 -m unittest discover -b -s week-10/tests
+wc -l week-10/tests/fixtures/volcanoes-pairs.tsv
+```
+
+The tests use a [tiny simulated Wikipedia](tests/fixtures/tiny_wiki.json)
+to exercise selection and byte-for-byte rebuilds. They also check the saved
+manifests and run the article mapper and Week 4 reducer locally. The second
+command counts 365 saved candidate pairs. Neither command needs the articles,
+a network connection or Hadoop.
+
+**Try it.** At a Jaccard threshold of 0.5, 198 candidates were true matches.
+There were 213 true matches among all 5,798,715 possible pairs. How many
+false positives and missed matches were there? Which denominator gives
+precision and which gives recall?
+
+**Check your reasoning.** The candidate list contains 167 false positives
+and misses 15 matches. Precision is 198/365 (54.2%) and recall is 198/213
+(93.0%). The [threshold table](docs/cluster-pilot.md#how-accurate-are-the-365-pairs)
+shows how the result changes. Try implementing exact Jaccard in the
+[Week 11 notebook](../week-11/README.md). It uses two-word shingles on a
+small sample. This pilot uses three-word shingles, 25 bands of four rows
+and seed 4099 on the full volcanoes dataset.
+
+## What the instructor can distribute
+
+Start with the [instructor guide](../docs/instructor/README.md) to collect a category, stage the files in HDFS and check student access.
+
+| Pinned dataset | Articles | Uncompressed JSONL bytes |
+| --- | ---: | ---: |
+| [Volcanoes](manifests/enwiki-volcanoes-051d668567be.json) | 3,406 | 18,509,080 |
+| [Machine learning](manifests/enwiki-machine-learning-f3d1fd600c62.json) | 2,059 | 14,572,245 |
+| [Chess openings](manifests/enwiki-chess-openings-9f1e378bd7db.json) | 183 | 1,481,971 |
+
+The [builder](scripts/wiki_topic_dataset.py) walks a category tree by depth,
+then page ID. It stops before a complete record would exceed the byte limit.
+Neither of the two larger topics reached its 25 MiB ceiling. Topic relevance
+has not been checked by hand. These runs establish neither a 1 GiB topic
+nor classroom concurrency.
+
+Each UTF-8 line of `articles.jsonl` has six fields. The page and revision
+IDs (`article_id`, `revision_id`) identify the source. Keep `title` and
+`source_url` together for CC BY-SA attribution. The assigned label is
+`topic` and the normalized article content is `text`. The companion
+`manifest.json` records the selection rules, revision list, count, bytes
+and SHA-256. The dataset ID ends with the first 12 hex digits of the hash.
+
+## Optional instructor runs
+
+- **Shared input.** Verify the shared version and send its [settings and fingerprint](../docs/instructor/02-verify.md).
+  The [Week 11 access guide](../week-11/README.md) reads the two published
+  files under `/datasets/wikipedia-topics/<dataset-id>/` over SSH.
+- **Online recovery.** Rebuild once from pinned revisions with the commands
+  below. Use an empty destination for a fresh run. A repeat skips matching
+  copies and refuses changed ones. Keep an approved off-VM backup of both
+  files because Wikipedia may hide or delete a revision. A backup location
+  has yet to be confirmed.
+- **Hadoop extension.** The [cluster pilot](docs/cluster-pilot.md) runs
+  reference code with private HDFS input and fresh job outputs. Only
+  volcanoes went through the full comparison. For graded work, assign
+  separate questions or inputs since the implementations and answers are public.
+
+```bash
+# Online, all three manifests. Requires Bash, sha256sum, cmp and Python 3.
+bash week-10/scripts/restore-datasets.sh
+
+# Local accuracy check once the volcanoes file is available.
+python3 week-10/scripts/pair_accuracy.py \
+  data/week-10/restored/enwiki-volcanoes-051d668567be/articles.jsonl \
+  week-10/tests/fixtures/volcanoes-pairs.tsv
+```
+
+For new topics, see [build commands and size estimates](docs/sample-results.md),
+[recovery evidence](docs/question-1-answer.md), [source options](docs/acquisition-options.md)
+and the [connector comparison](docs/connector-check.md).

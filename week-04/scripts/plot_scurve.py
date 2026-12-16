@@ -52,7 +52,7 @@ def plot(report, k, output):
         ax.tick_params(colors=muted)
     axes[0].set_ylabel("share of pairs that became candidates", color=muted)
     axes[-1].legend(frameon=False, loc="upper left")  # empty region left of the steep r=10 curve
-    fig.suptitle(f"LSH S-curves, word {k}-shingles, n = {report['signature_rows']} "
+    fig.suptitle(f"LSH S-curves, {report['shingle']} {k}-shingles, n = {report['signature_rows']} "
                  f"(pairs with exact Jaccard >= 0.10)", color=ink)
     fig.tight_layout()
     fig.savefig(output, dpi=150, facecolor=surface)
@@ -71,6 +71,7 @@ def main():
     except ImportError:
         print("matplotlib is not installed; printing the S-curve table instead.")
         print(table(report, args.k))
+        raise SystemExit(f"Could not write {args.output} without matplotlib")
 
 
 if __name__ == "__main__":

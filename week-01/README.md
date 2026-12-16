@@ -71,15 +71,13 @@ failure of the central controller as a job-level failure.
 
 ## Connection to the project
 
-The planned cluster maps the reading to modern Hadoop components:
+The cluster maps the reading to modern Hadoop components:
 
 - HDFS NameNode and DataNodes provide distributed, replicated storage.
 - YARN ResourceManager and NodeManagers allocate cluster resources.
 - MapReduce jobs run parallel map and reduce tasks on top of that infrastructure.
 
-The immediate engineering goal is to verify access and the machines' existing
-state before installing anything. That preflight work tests whether the supplied
-script's assumptions match the actual four-node environment.
+Week 1 focused on verifying access before installation.
 
 ## Week 1 environment status
 
@@ -88,11 +86,9 @@ the controller and all three workers. The checks were limited to account and
 hostname identification. No Hadoop packages, services, storage, firewall rules,
 SELinux settings, or system configuration were changed.
 
-## Questions for the next meeting
+## What happened next
 
-- Where should the separate data disk be mounted on each VM?
-- Are the controller and worker roles intended to be exclusive?
-- What administrative privileges do student accounts have?
-- Are firewall or SELinux changes authorized?
-- Is the environment completely new, or does it contain an earlier Hadoop
-  installation or HDFS data?
+[Week 2](../week-02/README.md#environment-progress) records the dedicated
+controller, three workers, disks mounted at `/data` and restricted network
+rules. The VMs now hold course data. Use your student account and its HDFS
+home for jobs. Leave installation, firewall and SELinux settings alone.

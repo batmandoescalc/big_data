@@ -36,6 +36,12 @@ class WordCountTests(unittest.TestCase):
                          "a\t1\nair\t1\napollo\t1\nb\t1\ncc\t1\ngo\t2\n"
                          "ground\t1\nto\t1\nyou're\t2\n")
 
+    def test_character_scanner_agrees_on_apostrophes_and_boundaries(self):
+        text = "'Go' we’re we'll''go A11B. End'\n'next"
+        expected = "a\t1\nb\t1\nend\t1\ngo\t2\nnext\t1\nwe'll\t1\nwe're\t1\n"
+        self.assertEqual(run_script("reference.py", text), expected)
+        self.assertEqual(wordcount(text), expected)
+
     def test_empty_and_number_only_input(self):
         for text in ("", "11 00:42 ... --\n"):
             with self.subTest(text=text):

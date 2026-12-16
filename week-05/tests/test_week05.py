@@ -27,6 +27,8 @@ fetch = load("fetch_wikipedia", SCRIPTS / "fetch_wikipedia.py")
 sqlite_benchmark = load("sqlite_benchmark", SCRIPTS / "sqlite_benchmark.py")
 apollo_to_generic = load("apollo_to_generic", SCRIPTS / "apollo_to_generic.py")
 verify_results = load("verify_results", SCRIPTS / "verify_results.py")
+local = load("run_local_streaming", SCRIPTS / "run_local_streaming.py")
+summary = load("summarize_runs", SCRIPTS / "summarize_runs.py")
 timer = load("shared_timer", ROOT / "common" / "benchmark" / "run_timed.py")
 
 
@@ -94,6 +96,27 @@ class WikipediaPreparationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "does not match manifest"):
                 fetch.download(part, destination)
 
+    def test_preparation_rechecks_checksum_before_creating_samples(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "test.xml"
+            source.write_text(XML, encoding="utf-8")
+            part = dict(name=source.name, url=source.as_uri(), bytes=source.stat().st_size,
+                        sha1=hashlib.sha1(source.read_bytes()).hexdigest())
+            manifest = root / "source-manifest.json"
+            manifest.write_text(json.dumps({"parts": [part]}))
+            args = ["--source-manifest", manifest, "--snapshot", "test",
+                    "--output-root", root / "samples", "--target", "100"]
+            source.write_text(XML.replace("Moon", "Mars"), encoding="utf-8")
+            result = run_script(SCRIPTS / "prepare_wikipedia.py", "", *args, check=False)
+            self.assertIn("checksum mismatch", result.stderr)
+            self.assertFalse((root / "samples").exists())
+            source.write_text(XML, encoding="utf-8")
+            run_script(SCRIPTS / "prepare_wikipedia.py", "", *args)
+            self.assertTrue((root / "samples/sample-100/pages.tsv").is_file())
+            with self.assertRaisesRegex(ValueError, "missing checksum"):
+                fetch.download(dict(part, sha1=None), root)
+
     def test_dump_part_selection_is_ordered_and_bounded(self):
         status = {
             "jobs": {
@@ -115,10 +138,39 @@ class WikipediaPreparationTests(unittest.TestCase):
                 }
             }
         }
+        with self.assertRaises(ValueError):
+            fetch.select_parts(status, 10)
         selected = fetch.select_parts(status, 100)
         self.assertEqual([part["name"] for part in selected], [
             "enwiki-pages-articles-multistream1.xml-p1p2.bz2"
         ])
+
+    def test_shards_preserve_pinned_selection_and_cannot_be_prepared(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            path = root / "source-manifest.json"
+            parts = [dict(name=str(i), url="unused", bytes=1, sha1="abc") for i in range(4)]
+            original = json.dumps({"parts": parts})
+            path.write_text(original)
+            args = ["--source-manifest", path, "--output-dir", root, "--manifest-only"]
+            run_script(SCRIPTS / "fetch_wikipedia.py", "", *args, "--shard-count", 2)
+            self.assertEqual(path.read_text(), original)
+            shard = root / "source-manifest.shard-0-of-2.json"
+            captured = shard.read_bytes()
+            self.assertEqual(json.loads(captured)["parts"], parts[::2])
+            run_script(SCRIPTS / "fetch_wikipedia.py", "", *args, "--shard-count", 2)
+            self.assertEqual(shard.read_bytes(), captured)
+            result = run_script(SCRIPTS / "prepare_wikipedia.py", "", "--source-manifest",
+                                shard, "--snapshot", "test", "--output-root", root / "out",
+                                "--target", "1", check=False)
+            self.assertIn("full selection", result.stderr)
+            self.assertFalse((root / "out").exists())
+            other = root / "other.json"
+            other.write_text(original)
+            result = run_script(SCRIPTS / "fetch_wikipedia.py", "", "--source-manifest",
+                                other, "--output-dir", root, "--manifest-only", check=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(path.read_text(), original)
 
     def test_size_parser(self):
         self.assertEqual(prepare.parse_size("2MiB"), 2 * 1024 * 1024)
@@ -219,9 +271,9 @@ class RelationalPipelineTests(unittest.TestCase):
         dimensions = root / "namespaces.tsv"
         facts.write_text(
             "record_id\tdimension_key\tword_count\ttext_bytes\ttext\n"
-            "1\t0\t3\t15\tHello Moon café\n"
+            "1\t0\t3\t16\tHello Moon café\n"
             "2\t10\t3\t13\tOne two three\n"
-            "3\t0\t2\t10\tHello again\n",
+            "3\t0\t2\t11\tHello again\n",
             encoding="utf-8",
         )
         dimensions.write_text(
@@ -250,7 +302,7 @@ class RelationalPipelineTests(unittest.TestCase):
             verify_results.verify(sqlite_output, hadoop_output)
             self.assertEqual(
                 reduced,
-                "(main)\t2\t5\t25\nTemplate\t1\t3\t13\n",
+                "(main)\t2\t5\t27\nTemplate\t1\t3\t13\n",
             )
 
     def test_sqlite_accepts_wikipedia_fields_larger_than_default_csv_limit(self):
@@ -285,6 +337,29 @@ class RelationalPipelineTests(unittest.TestCase):
             self.assertNotEqual(completed.returncode, 0)
             self.assertIn("unknown dimension key", completed.stderr)
 
+    def test_quotes_and_empty_input_match(self):
+        for data, count in [('', 0), ('1\t0\t1\t3\t"hi\n2\t0\t1\t3\tabc\n', 2)]:
+            with self.subTest(count=count), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                facts, dimensions = self.make_relations(root)
+                facts.write_text(prepare.PAGE_HEADER + data)
+                local.run(facts, dimensions, root / "local")
+                result = sqlite_benchmark.run(facts, dimensions, root / "db", root / "sql")
+                self.assertEqual(result["input_rows"], count)
+                verify_results.verify(root / "sql", root / "local")
+                (root / "local").write_text("wrong")
+                with self.assertRaisesRegex(ValueError, "outputs differ"):
+                    verify_results.verify(root / "sql", root / "local")
+
+    def test_sqlite_rejects_unknown_keys_and_bad_byte_counts(self):
+        for row in ["1\t999\t1\t1\ta", "1\t0\t1\t1\té"]:
+            with self.subTest(row=row), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                facts, dimensions = self.make_relations(root)
+                facts.write_text(prepare.PAGE_HEADER + row + "\n")
+                with self.assertRaises(ValueError):
+                    sqlite_benchmark.run(facts, dimensions, root / "db", root / "sql")
+
     def test_reducer_combines_partial_aggregates(self):
         reduced = run_script(
             MAPREDUCE / "aggregate_reducer.py",
@@ -295,6 +370,38 @@ class RelationalPipelineTests(unittest.TestCase):
 
 class TimingTests(unittest.TestCase):
     """Benchmark timing records save both successful and failed runs."""
+
+    def test_summary_keeps_failed_first_attempt_and_successful_median(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for i, seconds in enumerate([99, 3, 7, 2]):
+                record = dict(dataset_id="fixture", engine="sqlite", label="command",
+                              elapsed_seconds=seconds, started_utc=str(i), exit_status=7 if i == 0 else 0)
+                (root / f"{4-i}.json").write_text(json.dumps(record))
+                row, = summary.summarize(root)
+                self.assertEqual(row["first_exit_status"], 7)
+                self.assertEqual(row["first_seconds"], 99)
+                self.assertEqual(row["median_success_seconds"], ["", 3, 5, 3][i])
+
+    def test_saved_fixture_reproduces_inputs_and_verified_output(self):
+        saved = json.loads((SCRIPTS.parent / "results/local-fixture.json").read_text())
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "fresh.json"
+            run_script(SCRIPTS / "measure_fixture.py", "", output)
+            fresh = json.loads(output.read_text())
+        for key in ("pages_sha256", "namespaces_sha256", "page_rows", "page_bytes"):
+            self.assertEqual(fresh[key], saved[key])
+        expected = b"(main)\t10000\t200000\t1200000\nTemplate\t10000\t200000\t1200000\n"
+        for report in (saved, fresh):
+            self.assertEqual(len(report["pairs"]), 3)
+            for pair in report["pairs"]:
+                self.assertEqual(pair["matched_sha256"], hashlib.sha256(expected).hexdigest())
+                self.assertEqual(pair["sqlite"]["input_rows"], 20000)
+                for engine in ("sqlite", "local_streaming"):
+                    self.assertEqual(pair[engine]["exit_status"], 0)
+                for phase in ("load_index_seconds", "query_seconds"):
+                    self.assertGreater(pair["sqlite"][phase], 0)
+                    self.assertLess(pair["sqlite"][phase], pair["sqlite"]["elapsed_seconds"])
 
     def test_versioned_record_and_counter_parsing(self):
         with tempfile.TemporaryDirectory() as temporary:

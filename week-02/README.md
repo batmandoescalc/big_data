@@ -15,7 +15,7 @@ The practical work this week connected Week 1's distributed-storage and MapReduc
 - [Word-count code](scripts/wordcount/): our mapper, reducer, and Hadoop launcher.
 - [Dataset notes](docs/datasets/apollo11.md) and [downloader](scripts/fetch_apollo11.py).
 - [Cluster setup](docs/cluster-setup.md), [installer](hadoop-poc-rhel9.sh), and [verification script](scripts/verify-cluster.sh).
-- [Tests](tests/), [current status](docs/STATUS.md), and [handoff](docs/HANDOFF.md).
+- [Tests](tests/).
 
 Run commands in the supporting docs from the repository root unless they specify a controller session.
 
@@ -94,7 +94,7 @@ Before submission, we confirmed that all three workers were online and Python wa
 
 The Apollo 11 job then completed through YARN with three launched mapper tasks and one reducer. Results were saved to a new HDFS directory, preserving the input and earlier results.
 
-To verify correctness, a separate local program scanned the transcript characters and counted words independently. Every word and count matched the Hadoop output. All 20 repository tests passed, including five tests for the new word-count programs.
+To verify correctness, a separate local program scanned the transcript characters and counted words independently. Every word and count matched the Hadoop output. The [walkthrough](docs/apollo11-wordcount.md) includes a repeatable comparison. The original run did not record elapsed time.
 
 ## Results
 

@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from urllib.parse import unquote, urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,6 +62,12 @@ class RecordingResult(unittest.TestResult):
         super().addError(test, err)
         self._record(test, "fail", self._exc_info_to_string(err, test))
 
+    def addSubTest(self, test, subtest, err):
+        super().addSubTest(test, subtest, err)
+        if err is not None:
+            detail = self._exc_info_to_string(err, test)
+            self._record(test, "fail", f"{subtest}\n{detail}")
+
     def addSkip(self, test, reason):
         super().addSkip(test, reason)
         self._record(test, "skip", reason)
@@ -98,21 +105,39 @@ def mark(ok):
 def run_weeks():
     """Run each week-*/tests suite and return (title, records) per week."""
     weeks = []
-    for suite in sorted(ROOT.glob("week-*/tests")):
+    suites = sorted(ROOT.glob("week-*/tests"))
+    if (ROOT / "scripts/tests").is_dir():
+        suites.append(ROOT / "scripts/tests")
+    for suite in suites:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "result.json"
-            subprocess.run(
+            child = subprocess.run(
                 [sys.executable, __file__, "--suite", str(suite), str(out)],
                 cwd=ROOT, stdout=subprocess.DEVNULL, check=False,
             )
-            if out.exists():
+            if child.returncode == 0 and out.exists():
                 records = json.loads(out.read_text())
             else:
                 records = [{"group": "Loading", "about": "The tests could start at all.",
                             "test": "test_suite_ran", "status": "fail",
                             "detail": "The test process stopped before reporting."}]
-        weeks.append((week_title(suite.parent), records))
+        title = "Repository checks" if suite.parent.name == "scripts" else week_title(suite.parent)
+        weeks.append((title, records))
     return weeks
+
+
+def broken_links(root, paths):
+    """Yield missing local targets of inline Markdown links and images."""
+    for name in paths:
+        page = root / name
+        for line_no, line in enumerate(page.read_text(encoding="utf-8").splitlines(), 1):
+            for link in re.findall(r"\]\(([^\s)]+)", line):
+                url = urlsplit(link)
+                if url.scheme or url.netloc or not url.path:
+                    continue
+                target = (page.parent / unquote(url.path)).resolve()
+                if not target.is_relative_to(root.resolve()) or not target.exists():
+                    yield f"{name}:{line_no}: {link}"
 
 
 def check_shell_syntax():
@@ -131,26 +156,38 @@ def build_report(weeks, shell):
     """Return the Markdown report and whether everything passed."""
     records = [r for _, week in weeks for r in week]
     ran = [r for r in records if r["status"] != "skip"]
+    skipped = len(records) - len(ran)
     failed = [r for r in ran if r["status"] == "fail"]
     shell_failed = [s for s in shell if not s[1]]
-    green = not failed and not shell_failed
+    empty = [title for title, week in weeks if not week]
+    green = bool(ran) and not empty and not failed and not shell_failed
 
     lines = []
     if green:
         lines += [f"# Test report: GREEN {mark(True)}", "",
                   f"All {len(ran)} tests and all {len(shell)} shell-script checks "
-                  "passed. Nothing these checks look at is broken."]
+                  "passed."]
     else:
         broken = []
+        if not ran:
+            broken.append("test discovery (no tests ran)")
+        if empty:
+            broken.append("empty suites (" + ", ".join(empty) + ")")
         if failed:
             broken.append(f"{len(failed)} of {len(ran)} tests")
         if shell_failed:
             broken.append(f"{len(shell_failed)} of {len(shell)} shell-script checks")
         lines += [f"# Test report: RED {mark(False)}", "",
                   f"{' and '.join(broken)} failed. Do not merge until they are "
-                  "fixed. The failing checks are marked below."]
+                  "fixed."]
+
+    if skipped:
+        lines += ["", f"{skipped} of {len(records)} tests skipped. See reasons below."]
 
     for title, week in weeks:
+        if not week:
+            lines += ["", f"## {title}: no tests discovered {mark(False)}"]
+            continue
         week_ran = [r for r in week if r["status"] != "skip"]
         week_ok = sum(r["status"] == "pass" for r in week_ran)
         lines += ["", f"## {title}: {week_ok} of {len(week_ran)} passed "
@@ -161,7 +198,8 @@ def build_report(weeks, shell):
         for group in groups.values():
             group_ran = [r for r in group if r["status"] != "skip"]
             group_ok = sum(r["status"] == "pass" for r in group_ran)
-            lines.append(f"- {mark(group_ok == len(group_ran))} {group[0]['about']} "
+            indicator = mark(group_ok == len(group_ran)) if group_ran else "Skipped"
+            lines.append(f"- {indicator} {group[0]['about']} "
                          f"({group_ok} of {len(group_ran)})")
             for r in group:
                 if r["status"] == "fail":
@@ -188,6 +226,17 @@ def failure_details(weeks, shell):
 
 
 def main():
+    # Windows may default redirected output to CP-1252, which cannot encode the
+    # report's status symbols. UTF-8 keeps the report printable when launched
+    # from PowerShell or Git Bash as well as on Linux and in GitHub Actions.
+    if os.name == "nt":
+        # Child suites spawn the mapper/reducer scripts. Without UTF-8 mode,
+        # Windows may replace curly apostrophes while piping their input.
+        os.environ.setdefault("PYTHONUTF8", "1")
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8", errors="replace")
+
     if len(sys.argv) == 4 and sys.argv[1] == "--suite":
         run_suite(sys.argv[2], sys.argv[3])
         return 0

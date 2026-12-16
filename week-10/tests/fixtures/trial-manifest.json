@@ -1,0 +1,331 @@
+{
+ "schema_version": 1,
+ "dataset_id": "enwiki-sorting-algorithms-053c9da5a2ab",
+ "topic": "sorting-algorithms",
+ "source": {
+  "endpoint": "https://en.wikipedia.org/w/api.php",
+  "wiki": "enwiki"
+ },
+ "selection": {
+  "category_seed": "Category:Sorting algorithms",
+  "max_depth": 2,
+  "traversal": "breadth-first over subcategories; each category visited once",
+  "namespaces": [
+   0
+  ],
+  "exclusions": [
+   "redirects",
+   "disambiguation pages",
+   "pages with no text after normalization"
+  ],
+  "order": "category depth, then page_id ascending; first article seen wins",
+  "size_rule": "stop before the first record that would push articles.jsonl past requested_bytes",
+  "text": "pinned revision wikitext converted to plain text by wikitext_to_text()"
+ },
+ "generator": {
+  "version": "week-10/wiki_topic_dataset.py v1",
+  "git_commit": "c27aa23d3488fe20a0e088b9793354d5d09bf9a7"
+ },
+ "requested_bytes": 300000,
+ "actual_bytes": 290893,
+ "article_count": 40,
+ "articles_sha256": "053c9da5a2ab04fd21a7f5b10f8bce486c75ce3981c6634306aef940d4c7271b",
+ "generated_at": "2026-12-03T04:54:02Z",
+ "build_stats": {
+  "redirects": 0,
+  "disambiguation": 0,
+  "empty": 0,
+  "categories_visited": 1,
+  "candidates_seen": 48,
+  "depth_reached": 0,
+  "target_reached": true,
+  "requests": 2,
+  "cache_hits": 0,
+  "retries": 0,
+  "bytes_received": 200790,
+  "wall_seconds": 6.4
+ },
+ "license": "Wikipedia text is CC BY-SA 4.0. Attribute each article by its title and source_url (the pinned revision, whose history lists the authors).",
+ "pages": [
+  {
+   "article_id": 20362,
+   "revision_id": 1378002457,
+   "title": "Merge algorithm",
+   "depth": 0,
+   "record_sha256": "c93e81d756d0b8b10e38aa3f51ec0f5da8df553777c5e0596d6a40ed6a665cc9"
+  },
+  {
+   "article_id": 24681,
+   "revision_id": 1316746318,
+   "title": "Pigeonhole sort",
+   "depth": 0,
+   "record_sha256": "e7546aa9dbf91354a03afe9ce4a2e7f4baa9450614a23d189edb37165327cccd"
+  },
+  {
+   "article_id": 25980,
+   "revision_id": 1388560945,
+   "title": "Radix sort",
+   "depth": 0,
+   "record_sha256": "8a53516f3821898cd911a20a02bbcb0c96101f63039754ee5298fb922f1a4a7a"
+  },
+  {
+   "article_id": 28442,
+   "revision_id": 1388618108,
+   "title": "Sorting algorithm",
+   "depth": 0,
+   "record_sha256": "cdd5b6cffaf4632df064f5f5d2386f9c1f99427b7afeb667a0ae9e2db5758cc5"
+  },
+  {
+   "article_id": 97592,
+   "revision_id": 1364116606,
+   "title": "Bucket sort",
+   "depth": 0,
+   "record_sha256": "ceea7d16a7da61916efceef297dde060b74af177b507ceebe948f2ff1500ca8c"
+  },
+  {
+   "article_id": 99864,
+   "revision_id": 1387227776,
+   "title": "Counting sort",
+   "depth": 0,
+   "record_sha256": "23c0e05cb419522f282d945ce31b133153a895cbb27726a648d70a11b3124fce"
+  },
+  {
+   "article_id": 144656,
+   "revision_id": 1361727160,
+   "title": "Sorting",
+   "depth": 0,
+   "record_sha256": "7c3b33dc2b67ea9282eb2873b4a6311cf947e0f59148950511cba67464096b2b"
+  },
+  {
+   "article_id": 478065,
+   "revision_id": 1388687678,
+   "title": "Pancake sorting",
+   "depth": 0,
+   "record_sha256": "fbe7da7b65d259a511466e07d9e336046bc8b137aeef0845170ccca15ec9b1b1"
+  },
+  {
+   "article_id": 562061,
+   "revision_id": 1369584670,
+   "title": "Sorting network",
+   "depth": 0,
+   "record_sha256": "42d5efd4cdd1ac14a65a31a957ed0a4ea6b42897f1ec2499e64b50c755f3f5cf"
+  },
+  {
+   "article_id": 897064,
+   "revision_id": 1380558942,
+   "title": "Topological sorting",
+   "depth": 0,
+   "record_sha256": "2c60f16102216088ae9fcac8213364826d4a9929f4fb309477e8add9966c2d5a"
+  },
+  {
+   "article_id": 1206990,
+   "revision_id": 1367061946,
+   "title": "Elevator algorithm",
+   "depth": 0,
+   "record_sha256": "386149281ed777d5babd29e7c5808eb10bcd02639c20929b574fc34d49b09122"
+  },
+  {
+   "article_id": 1345537,
+   "revision_id": 1385265177,
+   "title": "Schwartzian transform",
+   "depth": 0,
+   "record_sha256": "20867c245c754c3c56116888c6695ac2c38614e0d0bb11322a5033316e38cfd6"
+  },
+  {
+   "article_id": 1350423,
+   "revision_id": 1373110332,
+   "title": "Bead sort",
+   "depth": 0,
+   "record_sha256": "5ed4fa5ae4f51ec39d8f26aa138ecf660d4c79a8de88db34f74d75e87fdc695f"
+  },
+  {
+   "article_id": 1478246,
+   "revision_id": 1371603963,
+   "title": "External sorting",
+   "depth": 0,
+   "record_sha256": "36ad6b6e6cfbf5837e2ff37c7cf40b621e96ca70eccf2d6af04fe33644da5b12"
+  },
+  {
+   "article_id": 1497098,
+   "revision_id": 1387527222,
+   "title": "Kaprekar's routine",
+   "depth": 0,
+   "record_sha256": "10b9996259de375a818cd32db809a8159a360293499c6e6b9621bb44d4a4aa84"
+  },
+  {
+   "article_id": 1867116,
+   "revision_id": 1277644888,
+   "title": "Quantum sort",
+   "depth": 0,
+   "record_sha256": "d02647d19518181e969189260c0be32436d41d96e0c39c34ed300899fbdb15ab"
+  },
+  {
+   "article_id": 2075215,
+   "revision_id": 1382124300,
+   "title": "Batcher odd–even mergesort",
+   "depth": 0,
+   "record_sha256": "d8a4bb759dd40e9dbc8a8903c490c41a26df4882e1024e811b1c666cffc72668"
+  },
+  {
+   "article_id": 2204154,
+   "revision_id": 1382204725,
+   "title": "Spaghetti sort",
+   "depth": 0,
+   "record_sha256": "b51fd2052c50f648a8e4d7a7411575db6df88f039fd806fd82dc92a1adec066b"
+  },
+  {
+   "article_id": 2713090,
+   "revision_id": 1373262602,
+   "title": "Bitonic sorter",
+   "depth": 0,
+   "record_sha256": "d23969fc07a0c3e40deab5e1a70e3388b5a10c409a0c676b3955076a2f5481e4"
+  },
+  {
+   "article_id": 4067466,
+   "revision_id": 1359647643,
+   "title": "Sort (C++)",
+   "depth": 0,
+   "record_sha256": "cf0325cb0f907f08ff9f612ddad07284770c2c29e315ec03d7bf9efcdcca843e"
+  },
+  {
+   "article_id": 4098234,
+   "revision_id": 1388546772,
+   "title": "Sort (Unix)",
+   "depth": 0,
+   "record_sha256": "fa1f29cd2a62f3960d7f6214ce1a0bad9a1e52759f1c1d3d0374867962807a49"
+  },
+  {
+   "article_id": 4261562,
+   "revision_id": 1376833342,
+   "title": "Adaptive sort",
+   "depth": 0,
+   "record_sha256": "22fb67013bb6aa75b91624241bd3834d3f4e6cdc51384f5722d367d0d9359f6a"
+  },
+  {
+   "article_id": 6497752,
+   "revision_id": 1371603801,
+   "title": "Internal sort",
+   "depth": 0,
+   "record_sha256": "2d24981f20f6a8380545493f3f69670e7455247d74616a5a495ae502f0b91c80"
+  },
+  {
+   "article_id": 6508027,
+   "revision_id": 1333478496,
+   "title": "Tree sort",
+   "depth": 0,
+   "record_sha256": "4d209a465b81a218f3a47a7366500149d198f01ca83d79e71859f9fb33efda9f"
+  },
+  {
+   "article_id": 7794578,
+   "revision_id": 1375073415,
+   "title": "Spreadsort",
+   "depth": 0,
+   "record_sha256": "74697af6bf2f13c49752bfe24073aef9372e361aee851a4dd49a3a0625875772"
+  },
+  {
+   "article_id": 9095537,
+   "revision_id": 1237943047,
+   "title": "Dutch national flag problem",
+   "depth": 0,
+   "record_sha256": "7d1aa73f5d457a7d3856e89ed526ea76f3b2f6ac958c04c3dff04f34f6b463e7"
+  },
+  {
+   "article_id": 14097464,
+   "revision_id": 1373898678,
+   "title": "Flashsort",
+   "depth": 0,
+   "record_sha256": "8d21e57061d720756d87d38eabaa7778c18329ac6da3ca6eab5720dbc6b00ec8"
+  },
+  {
+   "article_id": 15843635,
+   "revision_id": 1388573105,
+   "title": "Cartesian tree",
+   "depth": 0,
+   "record_sha256": "f77b7320e4ac358e150b6ea6f75d94a680398b8a76fa397fbe131e5e3aed8d8d"
+  },
+  {
+   "article_id": 18514083,
+   "revision_id": 1384730527,
+   "title": "Median cut",
+   "depth": 0,
+   "record_sha256": "55c6de6828ed8cfc7b030fdef65ba9ce27f0607d7392cf05551c9e3edf7902b5"
+  },
+  {
+   "article_id": 21473801,
+   "revision_id": 1389265285,
+   "title": "Inversion (discrete mathematics)",
+   "depth": 0,
+   "record_sha256": "5fefbe88bd9afcf2ee967a552fa2033e50872c2ff6493a8602e3daea2e6582ad"
+  },
+  {
+   "article_id": 22405006,
+   "revision_id": 1381569684,
+   "title": "Samplesort",
+   "depth": 0,
+   "record_sha256": "21014f3b8bfb851440399d2846b2820a17a41664bd8e344fd8bd28ec03aff4d9"
+  },
+  {
+   "article_id": 24118010,
+   "revision_id": 1341321416,
+   "title": "Tournament sort",
+   "depth": 0,
+   "record_sha256": "1823bd697846d03d5b57c7ac2f4ac5234bbd33738148f34e547da5db82b59e20"
+  },
+  {
+   "article_id": 29554327,
+   "revision_id": 1374096226,
+   "title": "Proxmap sort",
+   "depth": 0,
+   "record_sha256": "b51e04994ded39a4fed5176fe2c6d4ec2c711a4639642570aaaa2c2cdaa5af9d"
+  },
+  {
+   "article_id": 30091263,
+   "revision_id": 1313822723,
+   "title": "Pairwise sorting network",
+   "depth": 0,
+   "record_sha256": "2a07dcb4338230e5c2b15c01609e2dfb876ba57c5e4a4860baa9e857d20fbf25"
+  },
+  {
+   "article_id": 31552761,
+   "revision_id": 1388848427,
+   "title": "Integer sorting",
+   "depth": 0,
+   "record_sha256": "d35f4c4a1510cdb17aaa535849b8b7974b79f764b034893d01a5b0b538fbff84"
+  },
+  {
+   "article_id": 33675095,
+   "revision_id": 1388555380,
+   "title": "Qsort",
+   "depth": 0,
+   "record_sha256": "efb947acdd5b82bd11ac2ac23c9ad2ca3f258588fc8d43e870256c604b3b3bcd"
+  },
+  {
+   "article_id": 36393574,
+   "revision_id": 1369270407,
+   "title": "Partial sorting",
+   "depth": 0,
+   "record_sha256": "d1e97f4a8e4e434374c2d3e0d13c3e250f5fd3aa59f1f750b2ea0a1eb6f48c88"
+  },
+  {
+   "article_id": 37869566,
+   "revision_id": 1374390618,
+   "title": "Slowsort",
+   "depth": 0,
+   "record_sha256": "7f7e45c056820cb7ed0025a15c2f87fb037be5e749f261aab0c1fdf09b4f43c1"
+  },
+  {
+   "article_id": 41736453,
+   "revision_id": 1374925560,
+   "title": "Splaysort",
+   "depth": 0,
+   "record_sha256": "a2dc4f8960ca1caf69bf03ecfca44fe1a84c591d5dc8c2a8effc7de2e4ee6ae4"
+  },
+  {
+   "article_id": 43934137,
+   "revision_id": 1389327511,
+   "title": "X + Y sorting",
+   "depth": 0,
+   "record_sha256": "8dd324fa15ca76e0055665a4eae92f3b829a31dd2f61adeb65a89667b1857a37"
+  }
+ ]
+}

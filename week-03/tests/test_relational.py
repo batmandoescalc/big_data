@@ -129,6 +129,18 @@ class MapReduceTests(unittest.TestCase):
             "u-1\t00:00:00:01\tCDR\tcrew\t2\tHello moon\n",
         )
 
+    def test_duplicate_speaker_fails_even_after_an_utterance(self):
+        speaker = "CDR\tS\tcrew\tCommander\n"
+        utterance = "CDR\tU\tu-1\t00:00:00:01\t2\tHello moon\n"
+        with self.assertRaises(subprocess.CalledProcessError) as error:
+            run_script("join_reducer.py", speaker + utterance + speaker)
+        self.assertIn("duplicate speaker record: CDR", error.exception.stderr)
+
+    def test_unmatched_utterances_are_counted(self):
+        result = run_script("join_reducer.py", "ZZ\tU\tu-3\t00:00:00:03\t1\tUnknown\n")
+        self.assertEqual(result.stdout, "")
+        self.assertIn("reporter:counter:Week3,Unmatched utterances,1", result.stderr)
+
     def test_mapper_rejects_invalid_input(self):
         with self.assertRaises(subprocess.CalledProcessError):
             run_script("join_mapper.py", "bad\trecord\n")
@@ -178,6 +190,31 @@ Unknown speaker.
                 verify_results.verify(sql_output, hadoop_output)["status"], "match"
             )
 
+    def test_verifier_fails_on_changed_values_and_duplicate_rows(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            sql = Path(temporary) / "sql"
+            hadoop = Path(temporary) / "hadoop"
+            for directory in (sql, hadoop):
+                directory.mkdir()
+                (directory / "joined.tsv").write_text("u1\nu2\n")
+                (directory / "aggregates.tsv").write_text("crew\t2\t5\n")
+            for name, changed in (("joined.tsv", "u1\nu1\nu2\n"),
+                                  ("aggregates.tsv", "crew\t2\t6\n")):
+                with self.subTest(name=name):
+                    (hadoop / name).write_text(changed)
+                    result = subprocess.run(
+                        [sys.executable, str(SCRIPTS / "verify_results.py"),
+                         "--sqlite-dir", str(sql), "--hadoop-dir", str(hadoop)],
+                        capture_output=True, text=True,
+                    )
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    report = json.loads(result.stdout)
+                    self.assertEqual(report["status"], "mismatch")
+                    self.assertEqual([key for key, entry in report["files"].items()
+                                      if not entry["matches"]], [name])
+                    self.assertIsNone(report["files"][name]["canonical_sha256"])
+                    (hadoop / name).write_bytes((sql / name).read_bytes())
+
     def test_output_directories_are_immutable(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -187,6 +224,10 @@ Unknown speaker.
             prepare.prepare(source, output)
             with self.assertRaises(ValueError):
                 prepare.prepare(source, output)
+            args = (output / "utterances.tsv", output / "speakers.tsv", root / "sql")
+            sqlite_baseline.run(*args)
+            with self.assertRaisesRegex(ValueError, "Output already exists"):
+                sqlite_baseline.run(*args)
 
 
 class TimingTests(unittest.TestCase):

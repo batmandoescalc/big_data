@@ -9,3 +9,7 @@ HANDOFF.local.md
 *.local.md
 *.swp
 preflight-output/
+.worktrees/
+.venv/
+.ipynb_checkpoints/
+my-data/

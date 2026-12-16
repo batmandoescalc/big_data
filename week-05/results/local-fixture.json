@@ -1,0 +1,62 @@
+{
+  "dataset_id": "synthetic-quoted-utf8-v1",
+  "python": "3.12.3",
+  "sqlite": "3.45.1",
+  "page_rows": 20000,
+  "page_bytes": 2718941,
+  "pages_sha256": "a6966035c890da91b278af432c10ae43e3fbdac63a655d35a9da611b8c4a46b7",
+  "namespaces_sha256": "dd39449efd79b6433aa2d8e741aa73499afb85f8812f6383f20727eeeb414fda",
+  "pairs": [
+    {
+      "sqlite": {
+        "started_utc": "2026-12-16T05:00:23.942374+00:00",
+        "elapsed_seconds": 0.093089,
+        "exit_status": 0,
+        "input_rows": 20000,
+        "output_rows": 2,
+        "load_index_seconds": 0.055991528,
+        "query_seconds": 0.00730149
+      },
+      "local_streaming": {
+        "started_utc": "2026-12-16T05:00:24.036138+00:00",
+        "elapsed_seconds": 0.113938,
+        "exit_status": 0
+      },
+      "matched_sha256": "abbe571be0d52f7ca270c664bda6381a71b5940be603bff0ad43e387ba41333d"
+    },
+    {
+      "sqlite": {
+        "started_utc": "2026-12-16T05:00:24.151385+00:00",
+        "elapsed_seconds": 0.092452,
+        "exit_status": 0,
+        "input_rows": 20000,
+        "output_rows": 2,
+        "load_index_seconds": 0.055210517,
+        "query_seconds": 0.007002496
+      },
+      "local_streaming": {
+        "started_utc": "2026-12-16T05:00:24.244180+00:00",
+        "elapsed_seconds": 0.110919,
+        "exit_status": 0
+      },
+      "matched_sha256": "abbe571be0d52f7ca270c664bda6381a71b5940be603bff0ad43e387ba41333d"
+    },
+    {
+      "sqlite": {
+        "started_utc": "2026-12-16T05:00:24.356257+00:00",
+        "elapsed_seconds": 0.094611,
+        "exit_status": 0,
+        "input_rows": 20000,
+        "output_rows": 2,
+        "load_index_seconds": 0.057199566,
+        "query_seconds": 0.007290606
+      },
+      "local_streaming": {
+        "started_utc": "2026-12-16T05:00:24.451232+00:00",
+        "elapsed_seconds": 0.110647,
+        "exit_status": 0
+      },
+      "matched_sha256": "abbe571be0d52f7ca270c664bda6381a71b5940be603bff0ad43e387ba41333d"
+    }
+  ]
+}

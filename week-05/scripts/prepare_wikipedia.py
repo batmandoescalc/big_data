@@ -20,6 +20,17 @@ PAGE_HEADER = "record_id\tdimension_key\tword_count\ttext_bytes\ttext\n"
 DIMENSION_HEADER = "dimension_key\tcategory\n"
 
 
+def full_selection(metadata):
+    parts = metadata.get("parts") or []
+    if (not parts or metadata.get("shard_count", 1) != 1
+            or metadata.get("full_selection_parts", len(parts)) != len(parts)):
+        raise ValueError("source manifest must contain the full selection")
+    names = [part["name"] for part in parts]
+    if len(set(names)) != len(names) or any(not name or Path(name).name != name or name == ".." for name in names):
+        raise ValueError("expected unique dump filenames")
+    return parts
+
+
 def parse_size(value: str) -> int:
     match = SIZE_RE.fullmatch(value.strip())
     if not match:
@@ -35,8 +46,8 @@ def sanitize(value: str) -> str:
     return value.replace("\r", " ").replace("\n", " ").replace("\t", " ")
 
 
-def hash_file(path: Path) -> str:
-    digest = hashlib.sha256()
+def hash_file(path: Path, algorithm="sha256") -> str:
+    digest = hashlib.new(algorithm)
     with path.open("rb") as source:
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(chunk)
@@ -180,6 +191,8 @@ def prepare(sources, output_root: Path, targets, snapshot="unknown", source_urls
             "snapshot": snapshot,
             "target_bytes": sample["target_bytes"],
             "actual_bytes": sample["bytes"],
+            "pages_sha256": hash_file(sample["pages"]),
+            "namespaces_sha256": hash_file(dimensions),
             "page_rows": sample["rows"],
             "dimension_rows": len(namespaces),
             "output_rows": len(sample["dimension_keys"]),
@@ -218,8 +231,13 @@ def main():
     source_urls = list(args.source_url)
     if args.source_manifest:
         metadata = json.loads(args.source_manifest.read_text(encoding="utf-8"))
-        for part in metadata["parts"]:
-            sources.append(args.source_manifest.parent / part["name"])
+        for part in full_selection(metadata):
+            path = args.source_manifest.parent / part["name"]
+            if path.stat().st_size != part["bytes"] or not part.get("sha1"):
+                parser.error(f"incorrect size or missing checksum for {path}")
+            if hash_file(path, "sha1") != part["sha1"]:
+                parser.error(f"checksum mismatch for {path}")
+            sources.append(path)
             source_urls.append(part["url"])
     if not sources:
         parser.error("at least one --source or --source-manifest is required")

@@ -19,13 +19,17 @@ air-to-ground exchanges for the press, so the same passage appears in two files
 with small differences. That makes real near-duplicates to find.
 
 Each file was split into **50-word windows starting every 25 words**, giving
-14,201 windows from 355,040 words. Stride 25 keeps any long, exactly replayed
-passage at Jaccard 0.60 or higher for its best-aligned pair of windows. Stride
-50 could drop it to 0.32. [The dataset notes](docs/dataset.md) give the math,
+14,201 windows from 355,040 words. When an exact replay is at least 75 words
+long and repeats no three-word phrase, stride 25 gives its best-aligned pair
+of windows Jaccard 0.60 or higher. Stride 50 could drop it to 0.32. Repeated
+phrases, short replays, and edits can push the score lower.
+[The dataset notes](docs/dataset.md) give the math, a worked example,
 the stride comparison, and the coverage it costs.
 
 Overlapping windows from the same file share words by construction. They are
-excluded from every number below.
+excluded from the ground truth and every accuracy figure below. The Hadoop
+check is the one exception. It compares the full candidate list before any
+filtering, so its 8,842 pairs still include them.
 
 ## Implementation
 
@@ -46,8 +50,9 @@ differently.
 
 **Ground truth.** An inverted index lists the windows that contain each
 shingle. Walking it gives the exact Jaccard similarity of every pair that
-shares at least one shingle: 7,297,737 pairs for word 3-shingles. Every other
-pair has Jaccard 0. So the ground truth is exact, not sampled, and still takes
+shares at least one shingle: 7,297,737 pairs for word 3-shingles, after
+leaving out the overlapping same-file pairs. Every other pair we compare has
+Jaccard 0. So the ground truth is exact, not sampled, and still takes
 only 3.3 seconds.
 
 ## Results
@@ -63,7 +68,8 @@ Word 3-shingles, n = 100, on all 175,375 pairs with exact Jaccard 0.10 or more:
 | 1/sqrt(n) | 0.100 |
 | Pairs with error within 1/sqrt(n) | 99.6% |
 
-1/sqrt(n) is a loose upper bound. The exact standard deviation is
+1/sqrt(n) is a loose error scale, not a guaranteed bound for every estimate.
+For independent ideal minhash samples, the standard deviation is
 sqrt(J(1-J)/n), which is largest (0.05) at J = 0.5. Measured error tracks it:
 
 | Exact Jaccard | Pairs | RMSE | sqrt(J(1-J)/n) at bin middle |
@@ -94,6 +100,11 @@ signatures agree on at least half their rows.
 | 5 | 20, 5 | 0.55 | 901 | 0.773 | 0.541 | 0.724 | 0.865 |
 | 5 | 25, 4 | 0.45 | 1,830 | 0.932 | 0.321 | 0.837 | 0.805 |
 | 5 | 10, 10 | 0.79 | 105 | 0.165 | 0.991 | 0.165 | 0.991 |
+
+**Reading the bold row.** LSH proposed 3,346 cross-file pairs, and 1,311 of
+them really reach Jaccard 0.5. Precision is 1,311 / 3,346 = 0.392. There are
+1,410 true pairs in total, so recall is 1,311 / 1,410 = 0.930 and 99 were
+missed.
 
 **Final choice: word 3-shingles, b = 25, r = 4.**
 
@@ -163,7 +174,27 @@ Before submitting, we ran `yarn node -list` (3 nodes running) and
 `hdfs dfsadmin -report` (no missing, corrupt, or under-replicated blocks).
 
 **Result.** Hadoop produced 8,842 deduplicated pairs from 15,407 raw bucket
-pairs. The sorted list is byte-for-byte identical to the local LSH candidates.
+pairs. The sorted first two columns match the local candidates byte for byte.
+The third column counts bands that agreed.
+
+**Why 8,842 here and 3,346 above.** Both counts come from the same LSH run
+with b = 25, r = 4. Hadoop sees only window IDs and signatures, so it returns
+every pair that shares a bucket. Checking that full list tests whether Hadoop
+and the local code agree. The accuracy table asks a different question, how
+well LSH finds replays between transcripts, so it keeps only pairs from two
+different files. Rerunning the same local code on December 16, 2026 gave both
+counts again and this split.
+
+| Candidate pairs | Count |
+| --- | ---: |
+| Two different files (used for accuracy) | 3,346 |
+| Same file, overlapping windows | 3,474 |
+| Same file, windows that do not overlap | 2,022 |
+| **Full list compared with Hadoop** | **8,842** |
+
+For example, `air-to-ground:012925` and `air-to-ground:012950` are neighbors
+that share 25 words. LSH proposes them, so they count toward the 8,842 but not
+the 3,346.
 
 **Two failures, kept on record.**
 
@@ -227,9 +258,12 @@ overhead, as in Week 3. They do not show how either approach scales.
 
 ## Reproduction
 
-From the repository root:
+From the repository root, skip the download if the Week 2 snapshot exists.
+Only PNG generation requires matplotlib. Without it, the plot command prints
+the table and exits with an error.
 
 ```bash
+python3 week-02/scripts/fetch_apollo11.py --output data/apollo11
 python3 week-04/scripts/find_similar.py --output-dir data/week-04/local-run
 python3 week-04/scripts/plot_scurve.py data/week-04/local-run/report.json \
   --output week-04/docs/s-curve.png
@@ -237,9 +271,22 @@ python3 week-04/scripts/lsh.py -b 25 -r 4
 python3 -m unittest discover -s week-04/tests -v
 ```
 
-On the controller as the `hadoop` account, with `lsh.py` copied next to the
-Hadoop scripts:
+For an authorized rerun, copy `signatures.tsv` and `candidates-local.tsv` to
+the same relative paths in a controller checkout containing `week-04/` and
+`common/`. Use your own account. Confirm healthy HDFS, three live DataNodes
+and three running NodeManagers first. Run from the repository root.
 
 ```bash
-bash run-hadoop.sh /hdfs/path/signatures.tsv /results/apollo11/NEW-RUN 25 4
+set -eo pipefail
+source /etc/profile.d/hadoop.sh
+local_dir=data/week-04/local-run
+run="/user/$USER/week-04/$(date -u +%Y%m%dT%H%M%SZ)"
+hdfs dfs -mkdir -p "/user/$USER/week-04"
+hdfs dfs -mkdir "$run"
+hdfs dfs -put "$local_dir/signatures.tsv" "$run"
+bash week-04/scripts/hadoop/run-hadoop.sh "$run/signatures.tsv" "$run" 25 4
+hdfs dfs -cat "$run/deduped-pairs/part-*" | cut -f1,2 | LC_ALL=C sort | cmp - "$local_dir/candidates-local.tsv"
 ```
+
+A silent `cmp` with exit status zero confirms every pair matched, including
+multiplicity. Timing records go to `week-04/runtime/<run-name>/`.
