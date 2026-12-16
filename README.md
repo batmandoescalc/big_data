@@ -31,7 +31,7 @@ The analysis runs on your laptop. The instructor manages the shared articles.
 | Can we trust the distributed answers? | [355,040 words](week-02/README.md) and [8,420 joined rows](week-03/README.md) matched local checks. | Correctness held. The [timing study](week-05/README.md) included different preparation steps. |
 | Can we send less data between machines? | [A compact summary](week-08/README.md) moved 0.95 MB instead of 2.71 GB. | The estimated count was 3.26% high on that day’s data. |
 | Can two users submit 30 jobs? | [16 completed and 14 were cancelled](week-09/README.md). | The controller ran low on memory. We did not test 30 separate students. |
-| How good was the article search? | [Both implementations proposed the same 365 pairs](week-10/README.md) among 3,406 volcano articles. | Exact comparison confirmed 198 and found 15 more that the search missed. |
+| How good was the article search? | [Both implementations proposed the same 365 pairs](week-10/README.md) among 3,406 volcano articles. Exact comparison confirmed 198 and found 15 more. | [163 of the 198 matches](week-10/docs/cluster-pilot.md#what-did-the-search-match) paired two list pages with at most 20 words each after cleaning. |
 
 ## Check the code
 
