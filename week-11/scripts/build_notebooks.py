@@ -35,6 +35,9 @@ DOWNLOAD = '''# This is the data-access cell. Analytics below run on this comput
 # Environment variables override saved settings; see the README for one-time setup.
 # Use the full fingerprint in your instructor's settings or the environment.
 # Fixture mode does not require a trusted external hash; VM mode does.
+
+# Forget the last collection first. If loading fails, no old results remain.
+articles = manifest = sample = titles = pairs = scores = None
 EXPECTED_SHA256 = os.environ.get("CSE4099_EXPECTED_SHA256")
 manifest, articles = configured_dataset(ROOT, expected_sha256=EXPECTED_SHA256)
 print("Dataset:", manifest["dataset_id"])
@@ -114,7 +117,9 @@ else:
 '''
 
 ANALYTICS = '''pairs = None
-if IMPLEMENTED:
+if articles is None:
+    print("NO ARTICLES LOADED: Fix the error in section 2, then run all cells again.")
+elif IMPLEMENTED:
     # All-pairs grows as n*(n-1)/2. Use only the first 30 records, at most 435 pairs.
     # This is a bounded prefix sample, NOT a random or representative sample.
     sample = articles[:MAX_EXACT_ARTICLES]
@@ -128,7 +133,9 @@ else:
     print("INCOMPLETE: no similarity results have been calculated.")
 '''
 
-EXPECTED = '''if pairs is not None and manifest.get("fixture"):
+EXPECTED = '''if articles is None:
+    print("NO ARTICLES LOADED: Fix the error in section 2, then run all cells again.")
+elif pairs is not None and manifest.get("fixture"):
     scores = {(a, b): score for a, b, score in pairs}
     assert len(pairs) == 6
     assert scores[(1, 2)] == 1.0
