@@ -173,11 +173,72 @@ class ContractAndRebuildTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "revisions unavailable"):
             self.rebuild("gone", wiki=wiki)
 
+    def test_restore_reports_a_missing_revision_but_rebuilds_the_next_dataset(self):
+        recipes = self.tmp / "recipes"
+        recipes.mkdir()
+        broken = copy.deepcopy(self.manifest)
+        broken["dataset_id"] = "missing"
+        broken["pages"][0]["revision_id"] = 9999
+        (recipes / "a.json").write_text(json.dumps(broken))
+        original = (self.tmp / "a/manifest.json").read_bytes().replace(b"\n", b"\r\n")
+        (recipes / "b.json").write_bytes(original)
+        out = self.tmp / "restored"
+        args = ["restore", str(recipes), str(out), "--cache", ""]
+        client = FakeClient()
+        errors = io.StringIO()
+        with mock.patch.object(wtd, "Client", return_value=client), mock.patch.object(wtd, "BATCH", 2), \
+                contextlib.redirect_stderr(errors), self.assertRaises(SystemExit) as stopped:
+            wtd.main(args)
+        self.assertEqual(stopped.exception.code, 1)
+        self.assertIn("revisions unavailable", errors.getvalue())
+        self.assertIn("9999", errors.getvalue())
+        self.assertIn("NOT RESTORED: missing\n", errors.getvalue())
+        self.assertIn("2 of 5 revisions", errors.getvalue())
+        self.assertEqual(client.requests, 4)  # one failed batch, three good ones
+        self.assertFalse((out / "missing").exists())
+        saved = out / self.manifest["dataset_id"]
+        self.assertEqual((saved / "articles.jsonl").read_bytes(), self.data)
+        self.assertEqual((saved / "manifest.json").read_bytes(), original)
+        (recipes / "a.json").unlink()
+        with mock.patch.object(FakeClient, "get", side_effect=AssertionError("unexpected download")):
+            self.assertIn("already restored " + saved.name, run_cli(args))
+
+    def test_failed_write_leaves_no_partial_dataset_and_allows_a_retry(self):
+        out = self.tmp / "restore"
+        args = ["restore", str(self.tmp / "a"), str(out), "--cache", ""]
+        original = Path.write_bytes
+
+        def fail_manifest(path, content):
+            if path.name == "manifest.json":
+                raise OSError("disk full")
+            return original(path, content)
+
+        errors = io.StringIO()
+        with mock.patch.object(Path, "write_bytes", fail_manifest), contextlib.redirect_stderr(errors), \
+                self.assertRaises(SystemExit) as stopped:
+            run_cli(args)
+        self.assertEqual(stopped.exception.code, 1)
+        self.assertIn("disk full", errors.getvalue())
+        self.assertEqual(list(out.iterdir()), [])
+        run_cli(args)
+        saved = out / self.manifest["dataset_id"]
+        self.assertEqual((saved / "articles.jsonl").read_bytes(), self.data)
+        self.assertEqual(saved.stat().st_mode, (self.tmp / "a").stat().st_mode)
+
     def test_rebuild_fails_loudly_when_text_changes(self):
         wiki = copy.deepcopy(TINY_WIKI)
         wiki["pages"]["80"]["wikitext"] += " Edited."
         with self.assertRaisesRegex(RuntimeError, "does not match the manifest"):
             self.rebuild("edited", wiki=wiki)
+
+    def test_rebuild_refuses_an_empty_or_miscounted_manifest_before_downloading(self):
+        for changes in ({"article_count": 999}, {"pages": [], "article_count": 0,
+                         "articles_sha256": wtd.sha256_hex(b""), "actual_bytes": 0}):
+            with self.subTest(count=changes["article_count"]), mock.patch.object(FakeClient, "get") as get:
+                with self.assertRaisesRegex(SystemExit, "article_count"):
+                    self.rebuild("bad-count", manifest=dict(self.manifest, **changes))
+                get.assert_not_called()
+                self.assertFalse((self.tmp / "bad-count").exists())
 
     def test_output_holding_a_dataset_is_refused(self):
         self.rebuild("taken")
@@ -262,15 +323,50 @@ class ClientRetryTest(unittest.TestCase):
             return client, client._fetch("https://example.invalid/")
 
     def test_connection_reset_then_success(self):
-        client, body = self.fetch_with([wtd.urllib.error.URLError("reset"), TimeoutError(), '{"ok":1}'])
+        with contextlib.redirect_stderr(io.StringIO()) as messages:
+            client, body = self.fetch_with([wtd.urllib.error.URLError("reset"), TimeoutError(), '{"ok":1}'])
         self.assertEqual(body, '{"ok":1}')
         self.assertEqual(client.retries, 2)
+        self.assertIn("retry 1 of 6", messages.getvalue())
 
     def test_maxlag_reply_is_retried(self):
         maxlag = '{"error":{"code":"maxlag","info":"lagged"}}'
         client, body = self.fetch_with([maxlag, '{"ok":1}'])
         self.assertEqual(body, '{"ok":1}')
         self.assertEqual(client.retries, 1)
+
+    def test_damaged_cached_response_names_the_file_and_how_to_bypass_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            client = wtd.Client(tmp)
+            with mock.patch.object(client, "_fetch", return_value='{"query":{"pages":[]}}') as fetch:
+                client.get({"revids": "1"})
+                path = next(Path(tmp).glob("*/*.json"))
+                for broken in ("{", "[]", '{"query": null}'):
+                    with self.subTest(broken=broken):
+                        path.write_text(broken)
+                        with self.assertRaisesRegex(ValueError, path.name + ".*--cache"):
+                            client.get({"revids": "1"})
+                        self.assertEqual(path.read_text(), broken)
+                fetch.assert_called_once()
+
+    def test_unreadable_reply_is_distinct_from_an_unavailable_revision(self):
+        client = wtd.Client(cache_dir=None)
+        with mock.patch.object(client, "_fetch", return_value='{"query":{"pages":[null]}}'):
+            with self.assertRaisesRegex(ValueError, "Invalid Wikipedia revision response"):
+                wtd.revision_texts(client, [1])
+        with mock.patch.object(client, "_fetch", return_value='{"query":{"badrevids":[{"revid":1}]}}'):
+            with self.assertRaisesRegex(RuntimeError, "revisions unavailable.*1"):
+                wtd.revision_texts(client, [1])
+
+    def test_cached_missing_revision_explains_how_to_check_wikipedia_again(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            client = wtd.Client(tmp)
+            with mock.patch.object(client, "_fetch", return_value='{"query":{"pages":[]}}') as fetch:
+                with self.assertRaisesRegex(RuntimeError, "revisions unavailable"):
+                    wtd.revision_texts(client, [1])
+                with self.assertRaisesRegex(RuntimeError, "revisions unavailable.*--cache ''"):
+                    wtd.revision_texts(client, [1])
+                fetch.assert_called_once()
 
 
 if __name__ == "__main__":
