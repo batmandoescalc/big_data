@@ -10,7 +10,7 @@ authorization from the project supervisor.
    on-campus setup used for this project, this was the `UConn-Secure` Wi-Fi
    network.
 2. Confirm that the student's regular NetID has been granted access to the VMs.
-3. Open PowerShell in the VS Code integrated terminal.
+3. Open a terminal with OpenSSH. The examples use PowerShell.
 4. Substitute the assigned NetID and hostname for the placeholders below.
 
 ## First login
@@ -28,11 +28,13 @@ whoami
 hostname -f
 ```
 
-Use `exit` to return to the local PowerShell terminal.
+Use `exit` to return to the local terminal. The same login command works
+in macOS and Linux shells. For key paths there, use `"$HOME/.ssh/KEY_NAME"`.
+Keep using an existing approved key if you already have one.
 
 ## Dedicated SSH key
 
-Generate a named key so it does not overwrite an existing default key:
+For a new key, choose an unused filename. Decline any overwrite prompt:
 
 ```powershell
 ssh-keygen -t rsa -b 4096 -f "$env:USERPROFILE\.ssh\id_rsa_uconn_hadoop" -C "uconn-hadoop"
@@ -57,7 +59,10 @@ on one node does not automatically authorize it on the other nodes.
 
 - `Permission denied`: confirm that the NetID was granted access and that the
   correct account and key were selected.
-- Connection timeout: confirm network access and the current hostname.
+- Connection timeout: check the approved network or university VPN and hostname.
+- Direct SSH to worker 2 has sometimes reset for an unknown reason. If authorized,
+  try `ssh -J YOUR_NETID@CONTROLLER_HOST YOUR_NETID@WORKER_HOST` with the
+  approved keys configured locally for both hosts.
 - Host-key warning: do not bypass it automatically; verify whether the server was
   rebuilt or its key legitimately changed.
 - Too many authentication failures: select the intended key explicitly with
