@@ -30,6 +30,19 @@ def verify_expected_hash(manifest, expected_sha256):
             raise ValueError("Dataset differs from the instructor's expected SHA-256")
 
 
+def _read_manifest(path, *, downloading=False):
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        manifest = None
+    if isinstance(manifest, dict):
+        return manifest
+    if downloading:
+        raise ValueError("Cannot read the downloaded manifest. Run all cells again. "
+                         "If it happens again, repeat the whoami check in Part 2, Step 1.")
+    raise ValueError("Cannot read local manifest.json. Check the saved copy.")
+
+
 def load_dataset(directory, max_bytes=MAX_DATA_BYTES, expected_sha256=None):
     """Verify size, hash, schema, unique IDs and count before returning records."""
     directory = Path(directory)
@@ -37,7 +50,7 @@ def load_dataset(directory, max_bytes=MAX_DATA_BYTES, expected_sha256=None):
     articles_path = directory / "articles.jsonl"
     if manifest_path.stat().st_size > MAX_MANIFEST_BYTES:
         raise ValueError("Manifest exceeds the notebook limit")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest = _read_manifest(manifest_path)
     verify_expected_hash(manifest, expected_sha256)
     if manifest.get("schema_version") != 1:
         raise ValueError("Unsupported manifest schema_version")
@@ -46,7 +59,7 @@ def load_dataset(directory, max_bytes=MAX_DATA_BYTES, expected_sha256=None):
     digest = manifest.get("articles_sha256", "")
     if (type(expected_bytes) is not int or not 0 < expected_bytes <= max_bytes
             or type(expected_count) is not int or expected_count < 1
-            or not re.fullmatch(r"[0-9a-f]{64}", digest)):
+            or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)):
         raise ValueError("Invalid manifest size, article count or SHA-256")
     if articles_path.stat().st_size != expected_bytes:
         raise ValueError("Article file size differs from the manifest")
@@ -121,7 +134,8 @@ def _fetch_file(command, destination, limit, timeout):
                         break
                     total += len(chunk)
                     if total > limit:
-                        raise ValueError("Remote file exceeds the notebook byte limit")
+                        raise ValueError("Download exceeded its byte limit. Repeat the whoami check "
+                                         "in Part 2, Step 1. Extra login text can cause this.")
                     output.write(chunk)
             code = process.wait()
             if expired.is_set():
@@ -154,6 +168,8 @@ def download_dataset(target, remote_root, destination, source_kind="file",
         except (FileNotFoundError, NotADirectoryError):
             raise ValueError(f"Incomplete local copy. Move the folder {destination.name} "
                              "to a private location and run the notebook again.") from None
+        except ValueError as error:
+            raise ValueError(f"{error} (saved folder {destination.name})") from None
     if shutil.which("ssh") is None:
         raise RuntimeError("Install the OpenSSH client before using VM mode")
     # Validate all configuration before opening an SSH connection.
@@ -164,13 +180,19 @@ def download_dataset(target, remote_root, destination, source_kind="file",
     try:
         _fetch_file(commands["manifest.json"], staging / "manifest.json",
                     MAX_MANIFEST_BYTES, timeout)
-        manifest = json.loads((staging / "manifest.json").read_text(encoding="utf-8"))
+        manifest = _read_manifest(staging / "manifest.json", downloading=True)
         verify_expected_hash(manifest, expected_sha256)
         size = manifest.get("actual_bytes")
         if type(size) is not int or not 0 < size <= max_bytes:
             raise ValueError("Remote dataset is too large or has an invalid size")
         _fetch_file(commands["articles.jsonl"], staging / "articles.jsonl", size, timeout)
-        result = load_dataset(staging, max_bytes, expected_sha256)
+        if (staging / "articles.jsonl").stat().st_size < size:
+            raise ValueError("The download stopped early. Run all cells again.")
+        try:
+            result = load_dataset(staging, max_bytes, expected_sha256)
+        except ValueError:
+            raise ValueError("Download failed verification. No copy was saved. "
+                             "Run all cells again. If it happens again, tell your instructor.") from None
         # mkdir is exclusive on all supported platforms; never replace another run.
         destination.mkdir()
         for name in commands:
