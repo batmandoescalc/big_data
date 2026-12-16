@@ -98,8 +98,11 @@ with the first 12 characters of the SHA-256 of `articles.jsonl`.
 How it was done: `publish-to-shelf.sh` runs a health check, refuses a target
 that exists, copies into a side folder, checks the SHA-256 and size there, and
 publishes with one rename. A reader sees both files or neither.
-`student-check.sh` is the made-up student. The full output is in
-[shelf-run-log.txt](shelf-run-log.txt).
+The [original student check](https://github.com/batmandoescalc/big_data/blob/74de4b895c904ff4710d56b2b597b0c9ff8d842e/week-10/scripts/hadoop/student-check.sh)
+attempted writes as a simulated student. The [run log](shelf-run-log.txt)
+preserves those refusals. The [current check](../scripts/hadoop/student-check.sh)
+only reads the files and asks HDFS about write permissions. For a class,
+[verify the download with a real student account](../../docs/instructor/02-verify.md#step-3-test-a-real-student-download).
 
 Decisions:
 

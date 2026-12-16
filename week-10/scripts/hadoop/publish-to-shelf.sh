@@ -76,13 +76,18 @@ echo "manifest names $ID and the same fingerprint"
 step "stage"
 hdfs dfs -mkdir -p "$PARENT"
 hdfs dfs -mkdir "$STAGE"
-trap 'echo "LEFTOVER: $STAGE was not published. Do not delete it without asking." >&2' EXIT
+trap 'echo "Check $B and $STAGE with the operator. Keep any remaining copies." >&2' EXIT
 hdfs dfs -cp "$SRC/articles.jsonl" "$SRC/manifest.json" "$STAGE/"
 got=$(hdfs dfs -cat "$STAGE/articles.jsonl" | sha256sum | cut -d' ' -f1)
 [ "$got" = "$WANT" ] || { echo "STAGED HASH MISMATCH $got"; exit 1; }
 m=$(hdfs dfs -cat "$STAGE/manifest.json" | sha256sum | cut -d' ' -f1)
 [ "$m" = "$msrc" ] || { echo "STAGED MANIFEST MISMATCH"; exit 1; }
 [ "$(hdfs dfs -stat %b "$STAGE/articles.jsonl")" = "$BYTES" ] || { echo "SIZE MISMATCH"; exit 1; }
+access=$(hdfs dfs -stat '%a %u' "$PARENT" "$STAGE" "$STAGE/articles.jsonl" "$STAGE/manifest.json")
+if [[ "$access" != $'755 hadoop\n755 hadoop\n644 hadoop\n644 hadoop' ]]; then
+  echo "REFUSE: expected hadoop ownership, directories 755 and files 644. Ask the operator to check permissions."
+  exit 1
+fi
 echo "staged copy matches: sha256 $got, $BYTES bytes"
 
 step "publish with one rename"
@@ -98,9 +103,13 @@ exec 9>&-
 
 step "proof"
 hdfs dfs -stat "%F %A %u:%g r=%r %b %n" "$PARENT" "$B" "$B/articles.jsonl" "$B/manifest.json"
-proof=$(hdfs fsck "$B" -files -blocks 2>/dev/null)
-grep -E 'Status|Total size|Missing blocks|Corrupt blocks|Under-replicated' <<<"$proof" | grep -v 'Connecting'
-grep -qE '^Status: HEALTHY[[:space:]]*$' <<<"$proof" || { echo "CHECK HEALTH: $B is already on the shelf"; exit 1; }
+status=0
+proof=$(hdfs fsck "$B" -files -blocks 2>/dev/null) || status=$?
+grep -E 'Status|Total size|Missing blocks|Corrupt blocks|Under-replicated' <<<"$proof" | grep -v 'Connecting' || true
+if [[ "$status" != 0 ]] || ! grep -qE '^Status: HEALTHY[[:space:]]*$' <<<"$proof"; then
+  echo "CHECK HEALTH: $B is already on the shelf. Do not assign it until the operator verifies it." >&2
+  exit 1
+fi
 got=$(hdfs dfs -cat "$B/articles.jsonl" | sha256sum | cut -d' ' -f1)
 [ "$got" = "$WANT" ] || { echo "SHARED HASH MISMATCH"; exit 1; }
 echo "shelf articles sha256 $got"

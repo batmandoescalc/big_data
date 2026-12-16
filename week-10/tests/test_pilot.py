@@ -96,16 +96,28 @@ hdfs() {
     "dfs -cat")
       if [[ $3 == */articles.jsonl ]]; then printf articles
       else printf '%s' "$MANIFEST"; fi ;;
-    "dfs -stat") echo 8 ;;
-    "dfs -mv") echo RENAMED ;;
-    "fsck "*) [[ $MODE == no-proof ]] && echo 'Total size: 8 B' || echo 'Status: HEALTHY' ;;
+    "dfs -stat")
+      if [[ $3 == "%b" ]]; then echo 8
+      elif [[ $MODE == private ]]; then printf '755 hadoop\n700 hadoop\n600 hadoop\n600 hadoop\n'
+      else printf '755 hadoop\n755 hadoop\n644 hadoop\n644 hadoop\n'; fi ;;
+    "dfs -mv") echo RENAMED; [[ $MODE != lost-reply ]] ;;
+    "fsck "*)
+      case $MODE in
+        no-proof) echo 'Total size: 8 B' ;;
+        corrupt) echo 'Status: CORRUPT'; return 1 ;;
+        stale) echo 'Status: HEALTHY'; return 1 ;;
+        silent) return 1 ;;
+        *) echo 'Status: HEALTHY' ;;
+      esac ;;
     "getconf -confKey"|"dfs -mkdir"|"dfs -cp") return 0 ;;
     *) return 2 ;;
   esac
 }
 """
         with tempfile.TemporaryDirectory() as tmp:
-            for mode in ("ok", "offline", "acl-error", "wrong-manifest", "busy", "no-proof"):
+            failed_checks = ("no-proof", "corrupt", "stale", "silent")
+            for mode in ("ok", "offline", "acl-error", "wrong-manifest", "private",
+                         "busy", "lost-reply", *failed_checks):
                 with self.subTest(mode=mode):
                     data = manifest + (" " if mode == "wrong-manifest" else "")
                     result = subprocess.run(
@@ -113,8 +125,51 @@ hdfs() {
                         env=dict(os.environ, HOME=tmp, MANIFEST=data, MODE=mode),
                         capture_output=True, text=True)
                     self.assertEqual(result.returncode == 0, mode == "ok", result.stderr)
-                    self.assertEqual("RENAMED" in result.stdout, mode in ("ok", "no-proof"))
+                    self.assertEqual("RENAMED" in result.stdout, mode in ("ok", "lost-reply", *failed_checks))
                     self.assertEqual("PUBLISHED " in result.stdout, mode == "ok")
+                    if mode in failed_checks:
+                        self.assertIn("already on the shelf", result.stderr + result.stdout)
+                    if mode == "corrupt":
+                        self.assertIn("Status: CORRUPT", result.stdout)
+                    if mode == "lost-reply":
+                        self.assertNotIn("was not published", result.stderr)
+
+    def test_student_check_only_reads_and_stops_on_inconclusive_permissions(self):
+        """No real identities or cluster operations, even when the permission check fails."""
+        script = SCRIPTS / "hadoop/student-check.sh"
+        body = script.read_text().replace("source /etc/profile.d/hadoop.sh", "")
+        digest = hashlib.sha256(b"articles").hexdigest()
+        name = "enwiki-test-" + digest[:12]
+        stubs = r"""
+sha256sum() { python3 -c 'import hashlib,sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())'; }
+hdfs() {
+  case "$1 $2" in
+    "getconf -confKey") echo simple ;;
+    "dfs -ls") [[ $MODE != missing ]] ;;
+    "dfs -test")
+      if [[ $3 == -r ]]; then return 0; fi
+      case $MODE in
+        writable) return 0 ;;
+        timeout) echo 'connection failed' >&2; return 1 ;;
+        error) return 2 ;;
+        *) return 1 ;;
+      esac ;;
+    "dfs -cat")
+      if [[ $3 == */articles.jsonl ]]; then printf articles
+      else printf '%s' "$MANIFEST"; fi ;;
+    *) echo "UNEXPECTED $*" >&2; return 1 ;;
+  esac
+}
+"""
+        for mode in ("ok", "missing", "writable", "timeout", "error", "bad-hash", "wrong-id"):
+            with self.subTest(mode=mode):
+                manifest = json.dumps({"dataset_id": name if mode != "wrong-id" else "another",
+                                       "articles_sha256": digest if mode != "bad-hash" else "a" * 64})
+                result = subprocess.run(["bash", "-c", stubs + body, "test", name],
+                                        env=dict(os.environ, MODE=mode, MANIFEST=manifest),
+                                        capture_output=True, text=True)
+                self.assertNotIn("UNEXPECTED", result.stderr + result.stdout)
+                self.assertEqual(result.returncode == 0, mode == "ok", result.stderr)
 
     def test_health_requires_public_folders_and_rejects_failed_commands(self):
         script = SCRIPTS / "hadoop/pilot.sh"

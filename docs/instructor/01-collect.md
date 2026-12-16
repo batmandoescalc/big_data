@@ -84,8 +84,8 @@ python3 week-11/scripts/class_topic.py publish "$out"
 
 Check the ID and destination. Press **Enter** to cancel or type `publish`
 and press **Enter** to continue. The command copies both files into your
-HDFS home. The publisher checks the cluster and the copy, then makes the
-version visible in one rename.
+HDFS home. The publisher checks cluster health, both fingerprints, the
+owner and the permissions before making the version visible in one rename.
 
 Look for `Status: HEALTHY`, the same full SHA-256 as Step 3 and
 `PUBLISHED /datasets/wikipedia-topics/<dataset-id>`. A shared version
@@ -99,6 +99,7 @@ an unfinished copy in the library. Leave both alone.
   [Verify the shared version](02-verify.md) with the operator before use.
 - **Version missing.** After the operator resolves the error, repeat Step 4
   with the same `$out`. It checks the library and stages a fresh copy.
-  No manual cleanup or permission changes are needed.
+  If you hit a storage quota, ask the operator for help before retrying.
+  Never remove an earlier upload or change permissions to force a retry.
 
 [Next, check the files and verify student access](02-verify.md)
