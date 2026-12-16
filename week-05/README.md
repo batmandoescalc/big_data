@@ -188,7 +188,7 @@ observed first/repeated behavior, not an artificial cold-cache laboratory test.
 
 The original approximately 95-second Week 3 Hadoop result is explained by two
 YARN submissions, container/JVM/Python startup, two shuffle/sort phases, an
-intermediate HDFS write/read, and only one reducer per job. About 1 MB of relational input from a 2.2 MB source
+intermediate HDFS write/read, and only one reducer per job. About 1 MB of relational input from the 837,054-byte air-to-ground transcript
 contains too little work to amortize those fixed costs. The Week 5 curve is
 designed to separate that startup floor from throughput at larger sizes.
 
