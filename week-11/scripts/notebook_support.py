@@ -54,6 +54,9 @@ def load_dataset(directory, max_bytes=MAX_DATA_BYTES, expected_sha256=None):
     verify_expected_hash(manifest, expected_sha256)
     if manifest.get("schema_version") != 1:
         raise ValueError("Unsupported manifest schema_version")
+    dataset_id = manifest.get("dataset_id")
+    if not isinstance(dataset_id, str) or not dataset_id.strip():
+        raise ValueError("Missing or invalid dataset ID in the manifest")
     expected_bytes = manifest.get("actual_bytes")
     expected_count = manifest.get("article_count")
     digest = manifest.get("articles_sha256", "")
@@ -166,8 +169,9 @@ def download_dataset(target, remote_root, destination, source_kind="file",
         try:
             return load_dataset(destination, max_bytes, expected_sha256)
         except (FileNotFoundError, NotADirectoryError):
-            raise ValueError(f"Incomplete local copy. Move the folder {destination.name} "
-                             "to a private location and run the notebook again.") from None
+            raise ValueError(f"Incomplete local copy in {destination.name}. Wait for any other "
+                             "download to finish, then run all cells again. If this repeats, "
+                             "move only this folder to a private location and retry.") from None
         except ValueError as error:
             raise ValueError(f"{error} (saved folder {destination.name})") from None
     if shutil.which("ssh") is None:
@@ -194,7 +198,11 @@ def download_dataset(target, remote_root, destination, source_kind="file",
             raise ValueError("Download failed verification. No copy was saved. "
                              "Run all cells again. If it happens again, tell your instructor.") from None
         # mkdir is exclusive on all supported platforms; never replace another run.
-        destination.mkdir()
+        try:
+            destination.mkdir()
+        except FileExistsError:
+            raise ValueError("A copy appeared during the download. Wait for the other "
+                             "notebook to finish, then run all cells again.") from None
         for name in commands:
             shutil.move(str(staging / name), str(destination / name))
         return result
