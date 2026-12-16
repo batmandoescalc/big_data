@@ -61,18 +61,16 @@ and SHA-256. The dataset ID ends with the first 12 hex digits of the hash.
 - **Shared input.** Verify the shared version and send its [settings and fingerprint](../docs/instructor/02-verify.md).
   The [Week 11 access guide](../week-11/README.md) reads the two published
   files under `/datasets/wikipedia-topics/<dataset-id>/` over SSH.
-- **Online recovery.** Rebuild once from pinned revisions with the commands
-  below. Use an empty destination for a fresh run. A repeat skips matching
-  copies and refuses changed ones. Keep an approved off-VM backup of both
-  files because Wikipedia may hide or delete a revision. A backup location
-  has yet to be confirmed.
+- **Online recovery.** Use the command below to rebuild the three saved
+  versions on your laptop. It reads Wikipedia and writes to
+  `data/week-10/restored/<dataset-id>/`. It does not publish to Hadoop.
 - **Hadoop extension.** The [cluster pilot](docs/cluster-pilot.md) runs
   reference code with private HDFS input and fresh job outputs. Only
   volcanoes went through the full comparison. For graded work, assign
   separate questions or inputs since the implementations and answers are public.
 
 ```bash
-# Online, all three manifests. Requires Bash, sha256sum, cmp and Python 3.
+# From the repository root with Bash, Python 3.9+ and internet access.
 bash week-10/scripts/restore-datasets.sh
 
 # Local accuracy check once the volcanoes file is available.
@@ -80,6 +78,22 @@ python3 week-10/scripts/pair_accuracy.py \
   data/week-10/restored/enwiki-volcanoes-051d668567be/articles.jsonl \
   week-10/tests/fixtures/volcanoes-pairs.tsv
 ```
+
+During a long rebuild, `Read 50 of 183 revisions` shows progress. Look for
+`"match": true` or `already restored` for each dataset. A repeat skips a copy
+only when both the article file and the saved manifest match.
+
+**If a collection fails**, the script still tries the others. It lists
+the failures after `NOT RESTORED` and exits with status 1.
+
+- After a network error, rerun the same command. Keep the completed folders.
+- If an existing copy is incomplete or different, keep it for inspection.
+  To rebuild in a fresh folder, run
+  `bash week-10/scripts/restore-datasets.sh week-10/manifests data/week-10/retry`.
+  If the error names a damaged cache file, add `--cache ''` to that command.
+- If Wikipedia hides or deletes a revision, recover `articles.jsonl` and
+  `manifest.json` together from a backup. A new category crawl can give
+  different articles. An approved off-VM backup location is still unconfirmed.
 
 For new topics, see [build commands and size estimates](docs/sample-results.md),
 [recovery evidence](docs/question-1-answer.md), [source options](docs/acquisition-options.md)

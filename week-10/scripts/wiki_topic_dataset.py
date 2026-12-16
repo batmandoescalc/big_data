@@ -6,6 +6,7 @@ build    Walk a category tree breadth-first, pin each article's current
          target size or the depth limit is reached.
 rebuild  Read a saved manifest, fetch exactly the pinned revisions, and
          write a byte-identical articles.jsonl. Fails if the hash differs.
+restore  Try every saved manifest, skipping verified copies on reruns.
 
 Standard library only; runs on Python 3.9.
 """
@@ -14,6 +15,7 @@ import argparse
 import gzip
 import hashlib
 import html
+import http.client
 import json
 import math
 import os
@@ -21,10 +23,12 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 
 SCHEMA_VERSION = 1
 GENERATOR_VERSION = "week-10/wiki_topic_dataset.py v1"
@@ -35,6 +39,7 @@ USER_AGENT = os.environ.get(
     "WIKI_USER_AGENT", "wiki-topic-dataset/1.0 (python-urllib)"
 )
 BATCH = 50
+INPUT_ERRORS = (OSError, http.client.HTTPException, EOFError, zlib.error, RuntimeError, ValueError)
 LICENSE = (
     "Wikipedia text is CC BY-SA 4.0. Attribute each article by its title and "
     "source_url (the pinned revision, whose history lists the authors)."
@@ -46,7 +51,7 @@ def _is_maxlag(body):
         return False
     try:
         return json.loads(body).get("error", {}).get("code") == "maxlag"
-    except ValueError:
+    except (AttributeError, ValueError):
         return False
 
 
@@ -56,6 +61,15 @@ def _retry_delay(retry_after, attempt):
         return float(retry_after)
     except (TypeError, ValueError):
         return 5.0 * (attempt + 1)
+
+
+def _decode_response(body):
+    data = json.loads(body)
+    if not isinstance(data, dict) or not isinstance(data.get("query", {}), dict):
+        raise ValueError("invalid Wikipedia response")
+    if "error" in data:
+        raise RuntimeError("API error: {}".format(data["error"]))
+    return data
 
 
 class Client:
@@ -78,11 +92,12 @@ class Client:
         cached = self.cache_dir / key[:2] / (key + ".json") if self.cache_dir else None
         if cached and cached.exists():
             self.cache_hits += 1
-            return json.loads(cached.read_text(encoding="utf-8"))
+            try:
+                return _decode_response(cached.read_text(encoding="utf-8"))
+            except (OSError, ValueError, RuntimeError) as error:
+                raise ValueError(f"Cannot read {cached}. Retry with --cache '' to bypass the cache. {error}") from error
         body = self._fetch(API + "?" + query)
-        data = json.loads(body)
-        if "error" in data:
-            raise RuntimeError("API error: {}".format(data["error"]))
+        data = _decode_response(body)
         if cached:
             cached.parent.mkdir(parents=True, exist_ok=True)
             tmp = cached.with_suffix(".tmp")
@@ -124,7 +139,7 @@ class Client:
                 break
             self.retries += 1
             time.sleep(_retry_delay(retry_after, attempt))
-        raise RuntimeError("gave up after {} retries: {}".format(self.max_retries, url))
+        raise RuntimeError(f"Wikipedia is still busy after {self.max_retries} retries. Try again later.")
 
     def query_all(self, params):
         """Yield each response page, following API continuation."""
@@ -231,21 +246,32 @@ def category_members(client, category):
     return pages, sorted(subcats)
 
 
+def _revision_content(data):
+    """A hidden revision has no content. An unreadable reply is a different failure."""
+    try:
+        for page in data["query"].get("pages", []):
+            for rev in page.get("revisions", []):
+                slot = rev.get("slots", {}).get("main", {})
+                if "content" in slot:
+                    yield rev["revid"], (page["pageid"], slot["content"])
+    except (AttributeError, TypeError, KeyError) as error:
+        raise ValueError("Invalid Wikipedia revision response. Retry with --cache ''.") from error
+
+
 def revision_texts(client, revision_ids):
     """Map revision_id -> (page_id, wikitext) for pinned revisions, in batches of 50."""
     texts = {}
     for start in range(0, len(revision_ids), BATCH):
-        ids = "|".join(str(r) for r in revision_ids[start:start + BATCH])
+        batch = revision_ids[start:start + BATCH]
+        ids = "|".join(str(r) for r in batch)
         params = {"prop": "revisions", "revids": ids, "rvprop": "ids|content", "rvslots": "main"}
         for data in client.query_all(params):
-            for page in data["query"].get("pages", []):
-                for rev in page.get("revisions", []):
-                    slot = rev.get("slots", {}).get("main", {})
-                    if "content" in slot:
-                        texts[rev["revid"]] = (page["pageid"], slot["content"])
-    missing = [r for r in revision_ids if r not in texts]
-    if missing:
-        raise RuntimeError("revisions unavailable (deleted or hidden?): {}".format(missing[:10]))
+            texts.update(_revision_content(data))
+        missing = [r for r in batch if r not in texts]
+        if missing:
+            raise RuntimeError("revisions unavailable (deleted or hidden?): {}".format(missing[:10]))
+        if len(revision_ids) > BATCH:
+            print(f"Read {start + len(batch)} of {len(revision_ids)} revisions", file=sys.stderr, flush=True)
     return texts
 
 
@@ -421,25 +447,110 @@ def command_survey(args):
         sys.stdout.flush()
 
 
-def command_rebuild(args):
-    manifest = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
+def read_manifest(path):
+    """Keep the exact bytes used to decide which revisions to fetch."""
+    original = path.read_bytes()
+    manifest = json.loads(original)
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("dataset_id"), str):
+        raise ValueError("expected a manifest with a dataset_id")
+    return manifest, original
+
+
+def rebuild_dataset(client, manifest, original, out):
+    """Check every record and the complete file before writing either output."""
     if manifest.get("schema_version") != SCHEMA_VERSION:
-        sys.exit("unsupported schema_version: {}".format(manifest.get("schema_version")))
+        raise ValueError("unsupported schema_version: {}".format(manifest.get("schema_version")))
+    pages = manifest.get("pages")
+    count = manifest.get("article_count")
+    if not isinstance(pages, list) or not pages or type(count) is not int or count != len(pages):
+        raise ValueError("article_count must match a nonempty list of pages")
+    expected = manifest.get("articles_sha256")
+    if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected):
+        raise ValueError("invalid articles_sha256")
+    expected_size = manifest.get("actual_bytes")
+    if type(expected_size) is not int or expected_size <= 0:
+        raise ValueError("actual_bytes must be a positive integer")
+    requests, hits = client.requests, client.cache_hits
+    started = time.monotonic()
+    try:
+        data = b"".join(rebuild_lines(client, manifest))
+    except (KeyError, TypeError) as error:
+        raise ValueError(f"Invalid manifest or revision data. Check {error}.") from error
+    elapsed = time.monotonic() - started
+    digest, size = sha256_hex(data), len(data)
+    if digest != expected or size != expected_size:
+        raise ValueError("MISMATCH: rebuilt {} ({} bytes), manifest {} ({} bytes); nothing written".format(
+            digest, size, expected, expected_size))
+    write_articles(out, data)
+    (out / "manifest.json").write_bytes(original)
+    return {"dataset_id": manifest["dataset_id"], "articles_sha256": digest, "bytes": size,
+            "requests": client.requests - requests, "cache_hits": client.cache_hits - hits,
+            "wall_seconds": round(elapsed, 1), "match": True}
+
+
+def command_rebuild(args):
+    manifest, original = read_manifest(Path(args.manifest))
     out = Path(args.out)
     require_empty_out(out)
     client = Client(args.cache, args.requests_per_minute)
-    started = time.monotonic()
-    data = b"".join(rebuild_lines(client, manifest))
-    elapsed = time.monotonic() - started
-    digest, size = sha256_hex(data), len(data)
-    if digest != manifest["articles_sha256"] or size != manifest["actual_bytes"]:
-        sys.exit("MISMATCH: rebuilt {} ({} bytes), manifest {} ({} bytes); nothing written".format(
-            digest, size, manifest["articles_sha256"], manifest["actual_bytes"]))
-    write_articles(out, data)
-    (out / "manifest.json").write_text(Path(args.manifest).read_text(encoding="utf-8"), encoding="utf-8")
-    print(json.dumps({"dataset_id": manifest["dataset_id"], "articles_sha256": digest, "bytes": size,
-                      "requests": client.requests, "cache_hits": client.cache_hits,
-                      "wall_seconds": round(elapsed, 1), "match": True}))
+    try:
+        print(json.dumps(rebuild_dataset(client, manifest, original, out)))
+    except ValueError as error:
+        sys.exit(str(error))
+
+
+def restored_copy(out, original, manifest):
+    """Only a complete local copy can be skipped. Leave anything else for inspection."""
+    if not out.exists() and not out.is_symlink():
+        return False
+    articles, recipe = out / "articles.jsonl", out / "manifest.json"
+    if (not out.is_symlink() and all(p.is_file() and not p.is_symlink() for p in (articles, recipe))
+            and recipe.read_bytes() == original):
+        digest = hashlib.sha256()
+        count = 0
+        with articles.open("rb") as stream:
+            for line in stream:
+                digest.update(line)
+                count += 1
+            size = stream.tell()
+        if (count and digest.hexdigest() == manifest.get("articles_sha256")
+                and count == manifest.get("article_count", count) and size == manifest.get("actual_bytes", size)):
+            return True
+    raise ValueError(f"refusing to overwrite {out}. Inspect it or choose a new output folder.")
+
+
+def command_restore(args):
+    """Keep the request rate across datasets, but report failures separately."""
+    paths = sorted(args.manifests.glob("*.json"))
+    if not paths:
+        sys.exit(f"no manifests in {args.manifests}")
+    client = Client(args.cache, args.requests_per_minute)
+    failed = []
+    for path in paths:
+        name = path.name
+        try:
+            manifest, original = read_manifest(path)
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", manifest["dataset_id"]):
+                raise ValueError("invalid dataset_id. Use a single folder name.")
+            name = manifest["dataset_id"]
+            out = args.out / name
+            if restored_copy(out, original, manifest):
+                print(f"already restored {name}", flush=True)
+                continue
+            print(f"rebuilding {name}", flush=True)
+            args.out.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=args.out) as tmp:
+                summary = rebuild_dataset(client, manifest, original, Path(tmp))
+                Path(tmp).rename(out)
+            print(json.dumps(summary), flush=True)
+        except INPUT_ERRORS as error:
+            print(f"{name}: {error}", file=sys.stderr)
+            failed.append(name)
+    if failed:
+        print("NOT RESTORED:", *failed, file=sys.stderr)
+        print("After a network error, run the same command again. For a missing revision, "
+              "use a backup of articles.jsonl and manifest.json.", file=sys.stderr)
+        sys.exit(1)
 
 
 def topic_label(value):
@@ -480,9 +591,19 @@ def main(argv=None):
     r.add_argument("--manifest", required=True)
     r.add_argument("--out", required=True)
     r.set_defaults(func=command_rebuild)
+    restore = sub.add_parser("restore", parents=[common], help="restore a folder of saved manifests")
+    restore.add_argument("--manifests", type=Path, required=True)
+    restore.add_argument("--out", type=Path, required=True)
+    restore.set_defaults(func=command_restore)
     args = parser.parse_args(argv)
     args.func(args)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except INPUT_ERRORS as error:
+        sys.exit(f"Stopped: {error}")
+    except KeyboardInterrupt:
+        print("Interrupted. No further requests will be made.", file=sys.stderr)
+        sys.exit(130)

@@ -53,9 +53,11 @@ for byte (69 requests in 415.7 s).
 
 ## Limits
 
-- A deleted or hidden revision stops the whole rebuild, which names the
-  revision. A stored copy of `articles.jsonl` is the safer
-  fallback. An off-VM location has yet to be confirmed.
+- A deleted or hidden revision stops that collection's rebuild. The
+  [recovery command](../README.md#optional-instructor-runs) names the
+  missing revision, tries the other collections and lists any failures.
+  Keep both `articles.jsonl` and `manifest.json` together. An approved
+  off-VM backup location has yet to be confirmed.
 - The plain text comes from our own lossy wikitext conversion. Bulk sets fit
   dumps plus SQL category tables better. We did not build that.
 

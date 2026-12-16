@@ -58,6 +58,30 @@ class PilotTest(unittest.TestCase):
             self.assertIn("refusing to overwrite", restore().stderr)
             self.assertEqual(articles.read_bytes(), b"changed")
 
+    def test_bad_manifests_and_partial_copies_do_not_block_later_checks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out = root / "output"
+            digest = hashlib.sha256(b"{}\n").hexdigest()
+            (root / "a.json").write_text("{")
+            for name, dataset in [("b", "../outside"), ("c", "partial"), ("d", "good")]:
+                recipe = json.dumps({"dataset_id": dataset, "articles_sha256": digest})
+                (root / (name + ".json")).write_text(recipe)
+                if name in ("c", "d"):
+                    (out / dataset).mkdir(parents=True)
+                    (out / dataset / "manifest.json").write_text(recipe)
+            (out / "good/articles.jsonl").write_bytes(b"{}\n")
+            result = subprocess.run(["bash", SCRIPTS / "restore-datasets.sh", root, out],
+                                    env=dict(os.environ, PYTHON=sys.executable),
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("already restored good", result.stdout)
+            self.assertIn("NOT RESTORED: a.json b.json partial\n", result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+            self.assertFalse((root / "outside").exists())
+            self.assertEqual((out / "partial/manifest.json").read_bytes(), (root / "c.json").read_bytes())
+            self.assertFalse((out / "partial/articles.jsonl").exists())
+
     def test_bad_inputs_stop_before_network_access(self):
         for command, message in [
             ([sys.executable, SCRIPTS / "wiki_topic_dataset.py", "survey", "--category",
