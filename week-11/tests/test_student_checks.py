@@ -109,6 +109,13 @@ class ChangedTopicTests(unittest.TestCase):
         text = self.run_cells(DOWNLOAD, ANALYTICS, EXPECTED)
         self.assertIn("PASS: all six", text)
 
+    def test_a_successful_switch_still_requires_a_new_comparison(self):
+        self.run_cells(DOWNLOAD, SOLUTION, CHECKS, ANALYTICS)
+        manifest, rows = self.toy
+        self.load.return_value = ({**manifest, "fixture": False}, rows)
+        self.assertIn("INCOMPLETE", self.run_cells(DOWNLOAD, EXPECTED))
+        self.assertIn("Real topic:", self.run_cells(ANALYTICS, EXPECTED))
+
     def test_the_local_folder_replacement_also_invalidates_old_scores(self):
         manifest, rows = self.toy
         self.load.return_value = ({**manifest, "fixture": False}, rows)

@@ -74,7 +74,7 @@ class DatasetChecks(unittest.TestCase):
     def test_partial_cache_gives_recovery_instructions_and_preserves_files(self):
         (self.root / "articles.jsonl").unlink()
         saved = (self.root / "manifest.json").read_bytes()
-        with self.assertRaisesRegex(ValueError, "Incomplete local copy"):
+        with self.assertRaisesRegex(ValueError, "Incomplete local copy.*toy.*[Ww]ait.*[Mm]ove"):
             support.download_dataset("alias", "/data/x", self.root)
         self.assertEqual((self.root / "manifest.json").read_bytes(), saved)
 

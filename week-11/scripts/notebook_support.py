@@ -169,8 +169,9 @@ def download_dataset(target, remote_root, destination, source_kind="file",
         try:
             return load_dataset(destination, max_bytes, expected_sha256)
         except (FileNotFoundError, NotADirectoryError):
-            raise ValueError(f"Incomplete local copy. Move the folder {destination.name} "
-                             "to a private location and run the notebook again.") from None
+            raise ValueError(f"Incomplete local copy in {destination.name}. Wait for any other "
+                             "download to finish, then run all cells again. If this repeats, "
+                             "move only this folder to a private location and retry.") from None
         except ValueError as error:
             raise ValueError(f"{error} (saved folder {destination.name})") from None
     if shutil.which("ssh") is None:
