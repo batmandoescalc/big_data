@@ -18,7 +18,21 @@ counts.  Every approximate answer sits beside the exact answer and its error.
 | Slice | 2026-10-27, hours 00-23 (UTC): 24 files `pageviews-20261027-HH0000.gz` |
 | Size | 1,194,014,319 bytes gzipped (1.19 GB); 4,224,610,235 bytes (4.2 GB) uncompressed |
 | Lines | 135,421,176 lines, 381,871,445 views, 0 malformed lines (the parser counts and skips any it finds) |
-| Checksums | `manifest.json` next to the data lists url, bytes, and SHA-256 per file |
+| Checksums | [Original file sizes and SHA-256 hashes](results/pageviews-manifest.json) |
+
+**Wikimedia republished part of this day on November 15, 2026.** The table
+and results here describe the original files. In a December 16 download,
+hours 00–11 each had fewer lines and views. Hour 12 had a new modification
+date but the same SHA-256. Hours 12–23 still match the original hashes.
+The new day has 132,845,813 lines and 377,827,295 views in 1,167,248,125
+compressed bytes. You can repeat the experiment with those files, but expect
+different full-day answers.
+
+We recovered the original manifest, rehashed all 24 archived files and
+checked each hour's line and view totals against the desktop run. We added
+those hashes to both historical combined reports using the recorded
+desktop-to-head-node copy check. We also corrected the DGIM memory field
+to `null` because the original run did not measure the deque separately.
 
 Each line is one page's view count for one hour:
 
@@ -49,10 +63,19 @@ python3 week-08/scripts/download_pageviews.py --dry-run          # HEAD only: UR
 python3 week-08/scripts/download_pageviews.py --out-dir data/week-08/pageviews
 ```
 
-Downloads are sequential (one file at a time), send the User-Agent
-`big_data-coursework/1.0`, skip any file whose size already equals the
-server's Content-Length, and resume a partial file with an HTTP Range request.
-`data/` is ignored by Git; never commit the dumps.
+Use a fresh directory for a new download. The downloader resumes `.gz.part`
+files, skips completed files of the advertised size, recomputes their hashes
+and warns about changes from the original run. It writes a local
+`manifest.json` beside the downloads. Keep all dumps under ignored `data/`.
+
+To check an existing copy **without contacting Wikimedia or writing files**,
+run this separately. It lists mismatches and exits nonzero for the republished
+day. Add `--hours 12` to check just the DGIM sample.
+
+```bash
+python3 week-08/scripts/download_pageviews.py --out-dir data/week-08/pageviews \
+  --verify week-08/results/pageviews-manifest.json
+```
 
 ## How the sketches run on this stream
 
@@ -100,21 +123,42 @@ three-hour dump gives hand-computed exact answers.
 
 ### Run
 
+Run from the repository root. Every requested hour must be present. The
+commands below write to ignored folders. Compare the JSON files with their
+namesakes in [results](results/) only after verifying the inputs.
+
 ```bash
 python3 week-08/scripts/run_pageviews.py \
   --input-dir data/week-08/pageviews --hours 00-23 \
-  --output data/week-08/results/full-day.json --work-dir data/week-08/tmp
+  --output data/week-08/results/desktop-full-day.json --work-dir data/week-08/tmp
 python3 week-08/scripts/run_pageviews.py --input-dir data/week-08/pageviews \
   --hours 12 --output runtime/week-08/hour-12.json     # quick one-hour check
 ```
 
-On a machine with too little disk for the 2.2 GB of partition files (the
-class head node), add `--skip-exact`: only the sketches run, no temporary
-files are written, and every exact and error field is `null`.  Add
-`--exact-from full-day.json` to copy the exact answers from an earlier full
-run instead; it refuses unless the files, hours, lines and views match, and
-records `estimates_match_reference`.  The seeds are fixed, so the estimates
-match a desktop run number for number.
+To measure each method in its own process, run the slower timing study.
+
+```bash
+python3 week-08/scripts/time_algorithms.py --input-dir data/week-08/pageviews \
+  --hours 00-23 --output data/week-08/results/full-day-per-algorithm.json \
+  --work-dir data/week-08/tmp
+```
+
+The head-node run avoided temporary partitions with `--skip-exact` and
+copied exact answers from the desktop report. To repeat that comparison
+locally, use the same files and the desktop JSON produced above.
+
+```bash
+(ulimit -v 2097152 && nice -n 19 python3 week-08/scripts/run_pageviews.py \
+  --input-dir data/week-08/pageviews --hours 00-23 --skip-exact \
+  --exact-from data/week-08/results/desktop-full-day.json \
+  --output data/week-08/results/cluster-full-day.json)
+```
+
+The runner checks filenames, hours, SHA-256 hashes, Bloom and DGIM settings before
+streaming, then checks line and view totals. Regenerate older local reference
+reports that lack hashes. Look for
+`estimates_match_reference` in the output. Omit `--exact-from` to leave
+exact answers and errors empty.
 
 ## Results: full day 2026-10-27
 
@@ -148,16 +192,13 @@ How to read it:
   one partition at a time.  That adds 1.1 to 2.2 GB of temporary disk and
   keeps memory near 150 MB.  Exact DGIM keeps the positions of the hot lines
   inside the window, which is tiny.
-- **Read this table for memory, not speed.**  The single-machine exact side
-  uses Python's C-backed `set` and `dict` while the sketches are pure Python,
-  so the time columns mostly measure the language.  The fair speed comparison
-  is the pair of Hadoop jobs, FM and an exact count over the same input
-  ([`scripts/hadoop/run-distinct-cluster.sh`](scripts/hadoop/run-distinct-cluster.sh)).
-- **Memory is the win.**  19 MB is what any Python process here needs, so
-  FM, AMS and DGIM add almost nothing: their summaries are 4 KB, 64 KB and
-  224 bytes.  Bloom adds its 71.9 MB bit array.  The exact side needs about
-  125 to 155 MB more than the baseline even after moving most of the work to
-  disk, and its disk use grows with the data; the sketches do not grow.
+- **Implementation affects timing.** The exact methods use Python's C-backed
+  `set` and `dict`. The sketches update their state in Python loops. These
+  timings apply to these implementations on this machine.
+- **Memory varies by algorithm.** FM, AMS and DGIM stayed near the 19 MB
+  baseline. Their logical summaries occupied 4 KB, 64 KB and 224 bytes.
+  Bloom adds a 71.9 MB bit array. Exact Bloom, FM and AMS used about
+  123–155 MB above baseline even with disk partitions.
 - **Bloom is the slow sketch** because each key sets 7 bits one at a time in
   a Python loop.
 
@@ -213,10 +254,10 @@ progress log [`results/cluster-run.log`](results/cluster-run.log).
 
 ## Sketch vs. exact on the real cluster
 
-This is the fair speed comparison.  Two Hadoop Streaming jobs count the day's
+Two Hadoop Streaming jobs count the day's
 distinct pages through YARN on the class cluster: same 24 gzip files in HDFS,
 same Python, same nodes, same settings, 3 reducers each, run back to back on
-2026-11-11.  The only difference is what the mappers send through the shuffle.
+2026-11-11.  The jobs use different mappers and reducers.
 
 - **FM job.**  `fm_pageviews_mapper.py` hashes each page key and prints only
   the registers it touched (at most 4,096 lines per file).  Week 7's
@@ -241,19 +282,16 @@ Both jobs ran 24 map tasks (one per gzip file; gzip cannot be split), 21 of
 them on the node that held the data.  Both answers match the single-process
 run exactly.
 
-What it says:
+The exact job shuffled about 2,852 times as many bytes as FM. The exact job took 88 seconds
+longer and used 2.4 times the CPU. One pair of runs cannot isolate how much
+of the difference came from the shuffle. FM emits at most 4,096 records per
+mapper. The exact mapper emits one record per valid line. Hadoop sorts
+those records, so the exact Python reducer needs only the previous key and a
+counter. The peak memory counter covers the Hadoop reduce task as a whole.
 
-- **The shuffle is the cost.**  Both jobs read the same 135 million lines.
-  The exact job then moves 2,850 times more bytes across the network and
-  sorts them, which costs 88 more seconds and 2.4 times the CPU.
-- **The gap grows with the data.**  FM's shuffle is capped at 4,096 lines
-  per mapper however big the input gets.  The exact job's shuffle grows with
-    every new line. The sorted Python reducer itself keeps only a previous
-    key and running count; Hadoop's shuffle/sort and JVM resources are separate
-    from that constant-state reducer logic.
-- **The price is 3.26% error** on this seed (expected about 1.6%).
-
-Sanitized results: [`results/cluster-distinct-run-1.tsv`](results/cluster-distinct-run-1.tsv).
+The runner writes `runtime/week-08/NEW_RUN_NAME/results.tsv` in the format
+of the [sanitized comparison](results/cluster-distinct-run-1.tsv).
+Keep the adjacent raw job logs private.
 The runner refuses an output folder that already exists and never deletes
 anything in HDFS:
 
@@ -354,17 +392,17 @@ said 44 (exact 23) where the book rule says 28.
 ### Reproduce
 
 ```bash
-# Download once (about 52 MB; the data folder is ignored by Git):
-mkdir -p data/week-08/dgim-sample
-curl -fL -A "big_data-coursework/1.0" \
-  -o data/week-08/dgim-sample/pageviews-20261027-120000.gz \
-  https://dumps.wikimedia.org/other/pageviews/2026/2026-10/pageviews-20261027-120000.gz
-
+python3 week-08/scripts/download_pageviews.py --hours 12 --out-dir data/week-08/dgim-sample
+python3 week-08/scripts/download_pageviews.py --hours 12 --out-dir data/week-08/dgim-sample \
+  --verify week-08/results/pageviews-manifest.json && \
 python3 week-08/scripts/dgim_study.py \
   --pageviews data/week-08/dgim-sample/pageviews-20261027-120000.gz \
   --output data/week-08/results/dgim-study.json \
-  --chart week-08/docs/dgim-4.6.6.svg
+  --chart data/week-08/results/dgim-4.6.6.svg
 ```
+
+Compare with [the recorded JSON](results/dgim-study.json) and
+[chart](docs/dgim-4.6.6.svg). Elapsed time varies by machine.
 
 Flags: `--window`, `--rs`, `--threshold`, `--query-times`, `--k-values`,
 `--synthetic-length`, `--synthetic-p`, `--seed`, `--max-lines`. Leave out
