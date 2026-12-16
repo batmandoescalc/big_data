@@ -64,7 +64,9 @@ about speed on large data.
 
 `hdfs dfsadmin -report` can show 0 missing blocks while a block is lost, so the
 check also runs `fsck`. A student account cannot read private folders, so `fsck`
-covers `/datasets` and `/results` fully, and only part of `/tmp` and `/user`.
+must confirm both `/datasets` and `/results` are healthy. The grader allows
+explicit permission restrictions under `/tmp` and `/user`. It stops on a
+connection error or a missing public folder.
 
 ## The shared folder
 

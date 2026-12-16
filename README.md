@@ -19,7 +19,7 @@ installed, the exercise works offline with no university account.
    ```bash
    python3 -m venv .venv
    .venv/bin/python -m pip install notebook
-   .venv/bin/python -m notebook week-11/notebooks/student.ipynb
+   CSE4099_DATA_MODE=fixture .venv/bin/python -m notebook week-11/notebooks/student.ipynb
    ```
 
 2. Restart the kernel and run all cells. Check that four articles load.
@@ -49,7 +49,8 @@ questions for graded work.
 ## Check the code
 
 Run `bash scripts/run-tests.sh` from the repository root with Git, Bash
-and Python. The core tests use the standard library and small inputs.
+and Python 3.9 or newer. Four process-control checks require Linux tools
+including `setsid` and are marked skipped on a stock Mac. The core tests use the standard library and small inputs.
 They do not contact the cluster. [Contributing](CONTRIBUTING.md) covers
 notebook checks, reviews and cluster safety. The existing VMs are already
 provisioned. Never run the fresh-node installer on them.

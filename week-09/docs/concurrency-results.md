@@ -1,9 +1,8 @@
 # November 11: two-account Hadoop results
 
 Two students submitted the same small Flajolet-Martin job from separate
-accounts at an agreed start time. Account A is the pull request author;
-account B is the other student. Data:
-[joint-session-summary.json](../results/joint-session-summary.json).
+accounts at an agreed start time. The [recorded results](../results/joint-session-summary.json)
+use A and B to distinguish the two accounts.
 
 | Jobs per account | Reached YARN | Succeeded | Cancelled |
 | ---: | ---: | ---: | ---: |

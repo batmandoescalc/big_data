@@ -5,9 +5,8 @@ Pictures and a short summary: [Week 9 wiki page](https://github.com/batmandoesca
 This directory holds the memory-capacity and shared-job experiments for
 [Week 9, issue #24](https://github.com/batmandoescalc/big_data/issues/24).
 It measures retained-state memory on one worker and runs controlled submissions
-from two real accounts. It does not modify Hadoop settings. The four-algorithm
-timing comparison and the year-scale Wikipedia processing for the same issue
-are separate work.
+from two real accounts. It does not modify Hadoop settings. [Week 8](../week-08/README.md) compares the four algorithms on one day.
+The year-scale run was never performed. The topic pilot superseded it.
 
 ## What was measured
 
@@ -115,8 +114,8 @@ normal account and were not required for this result.
 ### Two-account rounds
 
 On November 11 both students ran the launcher from their own accounts with the
-same agreed start time. Account A is the pull request author; account B is the
-other student. Every number is in
+same agreed start time. The labels A and B distinguish the two accounts.
+See the measurements in
 [concurrency-results.md](docs/concurrency-results.md) and
 [joint-session-summary.json](results/joint-session-summary.json).
 
