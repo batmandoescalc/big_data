@@ -53,7 +53,7 @@ look() {
   # An ordinary account may read these totals but not the per-worker list,
   # so "workers" counts the YARN workers.
   block_count() { awk -F': *' -v name="$1" '{gsub(/^[ \t]+/, "", $1)} $1 == name {print $2; exit}' <<< "$report"; }
-  workers="$(awk '$2 == "RUNNING"' <<< "$nodes" | wc -l)"
+  workers="$(awk '$2 == "RUNNING" {n++} END {print n+0}' <<< "$nodes")"
   running="$(sed -n 's/^Total number of applications .*:\([0-9][0-9]*\)$/\1/p' <<< "$apps")"
   missing="$(block_count "Missing blocks")"
   corrupt="$(block_count "Blocks with corrupt replicas")"
