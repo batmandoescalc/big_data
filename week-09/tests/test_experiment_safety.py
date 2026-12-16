@@ -28,7 +28,7 @@ class ExperimentSafetyTests(unittest.TestCase):
     """Experiments reject unsafe paths/caps and validate complete register evidence."""
 
     def test_reject_other_users_and_traversal(self):
-        for path in ('/user/bob/output', '/user/alice/../bob/output', '/tmp/output'):
+        for path in ('/user/bob/output', '/user/alice/../bob/output', '/tmp/output', '/user/alice/', '/user/alice/*', '/user/alice/.'):
             with self.assertRaises(ValueError):
                 burst.owned_path(path, 'alice')
         self.assertEqual(burst.owned_path('/user/alice/week09/', 'alice'),
@@ -67,12 +67,50 @@ class ExperimentSafetyTests(unittest.TestCase):
              patch.object(burst, 'REMOTE_ROOT', '/home/alice/project'), \
              patch.object(burst, 'HADOOP_HOME', '/opt/hadoop'), \
              patch.object(burst, 'run', return_value='/opt/hadoop/streaming.jar\n'):
-            command = burst.command_for('/user/alice/input', '/user/alice/out', 'test', 'alice')
+            command = burst.command_for('/user/alice/input', '/user/alice/out', 'test', 'alice', burst.streaming_jar())
         self.assertIn('mapreduce.map.memory.mb=1024', command)
         self.assertIn('yarn.app.mapreduce.am.resource.mb=1024', command)
         self.assertIn('yarn.app.mapreduce.am.staging-dir=/user/alice/.staging', command)
         self.assertIn('/home/alice/project/week-07/scripts/hadoop/fm_mapper.py',
                       command[command.index('-files') + 1])
+
+    def test_worker_first_or_repeated_hosts_are_rejected_before_submission(self):
+        with tempfile.TemporaryDirectory() as directory:
+            args = launch_args(Path(directory), 'guard', 1)
+            for hosts in ('worker,alice@controller,c,d', 'alice@controller,b,c,alice@b'):
+                args.hosts = hosts
+                with patch.object(burst, 'identity', return_value='alice'), \
+                     patch.object(burst, 'streaming_jar', return_value='jar'), \
+                     patch.object(burst, 'health') as health, self.assertRaises(ValueError):
+                    burst.launch(args)
+                health.assert_not_called()
+
+    def test_generated_input_matches_public_manifest_without_hdfs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / 'input'
+            with patch.object(burst, 'run', side_effect=AssertionError):
+                burst.generate_input(SimpleNamespace(evidence=root))
+            public = Path(__file__).resolve().parents[1] / 'results/input-manifest.json'
+            self.assertEqual(json.loads((root / 'input-manifest.json').read_text()),
+                             json.loads(public.read_text()))
+
+    def test_remote_plan_needs_no_ssh_hadoop_or_output_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            args = launch_args(Path(directory), 'offline', 2)
+            args.execute = False
+            with patch.object(burst, 'TRANSPORT', 'alice@controller'), \
+                 patch.object(burst, 'run', side_effect=AssertionError), \
+                 patch.object(burst, 'streaming_jar', side_effect=AssertionError):
+                self.assertEqual(burst.launch(args), 0)
+            self.assertFalse(args.evidence.exists())
+
+    def test_missing_swap_or_disk_evidence_and_any_used_swap_fail_closed(self):
+        for sample in ('42% /', 'SwapTotal: 0\nSwapFree: 0', 'SwapTotal: 1\nSwapFree: 0\n 40% /'):
+            with patch.object(burst, 'api', return_value={'clusterMetrics':
+                              dict(activeNodes=3, unhealthyNodes=0, lostNodes=0)}), \
+                 patch.object(burst, 'host_snapshot', return_value='MemAvailable: 5000000\n' + sample), \
+                 self.assertRaises(RuntimeError):
+                burst.health('unused', ['host'])
 
     def test_unhealthy_cluster_rejects_submission(self):
         with patch.object(burst, 'api', return_value={'clusterMetrics':
@@ -130,6 +168,7 @@ class ExperimentSafetyTests(unittest.TestCase):
             args = launch_args(root, 'abort-test', 1)
             with patch.object(burst, 'TRANSPORT', None), \
                  patch.object(burst, 'identity', return_value='alice'), \
+                 patch.object(burst, 'streaming_jar', return_value='streaming.jar'), \
                  patch.object(burst, 'command_for', return_value=['fake-hadoop']), \
                  patch.object(burst, 'exists', return_value=False), \
                  patch.object(burst, 'run', return_value=''), \
@@ -154,7 +193,7 @@ class ClientBudgetTests(unittest.TestCase):
     """A stage is refused when its job clients would not fit in the controller's memory, and health is checked more often while jobs launch."""
 
     def check(self, available_mib, clients):
-        output = SimpleNamespace(stdout=f'MemAvailable: {available_mib * 1024} kB\n')
+        output = SimpleNamespace(stdout=f'MemAvailable: {available_mib * 1024} kB\nSwapTotal: 0\nSwapFree: 0\n 42% /\n')
         with patch.object(burst, 'api', return_value={'clusterMetrics':
                           dict(activeNodes=3, unhealthyNodes=0, lostNodes=0)}), \
              patch.object(burst.subprocess, 'run', return_value=output):
@@ -201,7 +240,7 @@ def launch_args(root, stage, jobs):
     expected.write_text(json.dumps({i: 0 for i in range(128)}))
     return SimpleNamespace(hdfs_input='/user/alice/input', hdfs_output='/user/alice/out',
                            stage=stage, start_at=None, expected=expected, jobs=jobs,
-                           execute=True, hosts='a,b,c,d', rm_url='unused', timeout=10,
+                           execute=True, hosts='alice@controller,b,c,d', controller='alice@controller', rm_url='unused', timeout=10,
                            evidence=root / 'evidence')
 
 
@@ -261,6 +300,7 @@ class SingleConnectionBatchTests(unittest.TestCase):
         finished = {'app': dict(state='FINISHED', finalStatus='SUCCEEDED')}
         with patch.object(burst, 'TRANSPORT', 'alice@controller'), \
              patch.object(burst, 'identity', return_value='alice'), \
+             patch.object(burst, 'streaming_jar', return_value='streaming.jar'), \
              patch.object(burst, 'command_for', return_value=['fake-hadoop']), \
              patch.object(burst, 'exists', return_value=False), \
              patch.object(burst, 'run', side_effect=lambda command: registers if 'dfs' in command else str(time.time())), \

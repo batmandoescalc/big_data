@@ -191,7 +191,29 @@ The dry run creates nothing. Real runs require a new output directory, preserve
 failed logs and run one capped child at a time. The runner does not reconfigure
 or restart any Hadoop service. Inspect cluster health before and after it.
 
+## Reproduce the input and plan offline
+
+Run these from the repo root with a new evidence directory. `generate`
+rebuilds the three inputs, their manifest and the local register reference.
+A plan reads the account name from the input path and leaves jar discovery
+until execution. It cannot verify permissions or cluster health.
+
+```bash
+python3 week-09/scripts/hadoop_burst.py generate --evidence runtime/week09-input
+python3 week-09/scripts/hadoop_burst.py launch \
+  --hdfs-input /user/student/in --hdfs-output /user/student/out \
+  --expected runtime/week09-input/expected-registers.json \
+  --stage plan --rm-url http://unused --evidence runtime/plan --jobs 2
+```
+
 ## Running a two-account round
+
+**Live operations require separate authorization.** `prepare` uploads to HDFS
+immediately. Before uploading, check `yarn node -list`, `yarn application -list`
+and `hdfs dfsadmin -report` as the student. Stop if three workers are not
+healthy, there is other activity, HDFS has missing or corrupt blocks, or the
+checks are inconclusive. Use a fresh session path. Begin with one job and
+verify cleanup before any increase. Do not repeat the 15-each overload.
 
 Use separate SSH/Linux/HDFS identities, personal HDFS homes and personal staging.
 Do not share SSH keys. The workstation transport lets you use your existing
@@ -223,7 +245,7 @@ python3 week-09/scripts/hadoop_burst.py launch \
   --hdfs-input "$input" --hdfs-output "$output" \
   --expected runtime/joint-input/expected-registers.json \
   --evidence runtime/joint-one --stage joint-one --jobs 1 \
-  --rm-url "$rm_url" --hosts "$hosts" --start-at '2026-11-11T17:05:00Z'
+  --rm-url "$rm_url" --hosts "$hosts" --start-at "${START_UTC:?set a future ISO timestamp ending in Z}"
 # This prints the plan. Add --execute to submit at the agreed start time.
 ```
 
@@ -240,7 +262,9 @@ users must agree on the future epoch, stage, code revision, resource requests an
 ### Checks before and during a stage
 
 The launcher refuses existing output paths or paths outside the submitting
-account's HDFS home. It checks three healthy workers and polls host RAM, swap
+account's HDFS home. Supply four distinct SSH targets. The first must match
+`--gateway` exactly, or `--controller` when running directly on the controller.
+Execution resolves the actual account and Streaming jar. It checks three healthy workers and polls host RAM, swap
 and filesystem use through the workstation's SSH connections. It stops on RAM
 below 2 GiB, any swap use, filesystem use over 85%, unhealthy/lost nodes,
 unexpected job failures or a maximum 20-minute stage deadline. Monitoring adds
@@ -293,7 +317,11 @@ SIGTERM to every job client it started and SIGKILL 10 seconds later.
 Another user's application is never cancelled, because every lookup uses the
 exact name and owner match. Completed results are preserved.
 An independent monitoring terminal remains useful if the workstation loses its
-network connection. Do not rerun into the same output directories.
+network connection. Check `yarn application -list`, the controller's job client processes and
+cluster health after every abort. A missing application ID means the launcher
+did not observe it. Check the ResourceManager independently before concluding
+nothing was submitted. Stop if cleanup is uncertain. Never reuse a stage name
+or output directory.
 
 ### What the manifest records
 

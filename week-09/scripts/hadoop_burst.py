@@ -82,7 +82,9 @@ def identity():
 
 def owned_path(path, user):
     prefix = '/user/' + user + '/'
-    if not path.startswith(prefix) or '..' in path.split('/'):
+    components = path.rstrip('/').split('/')[3:]
+    if not path.startswith(prefix) or not components or any(
+            part in ('.', '..') or not re.fullmatch(r'[A-Za-z0-9_.-]+', part) for part in components):
         raise ValueError('path must be inside the submitting user HDFS home')
     return path.rstrip('/')
 
@@ -216,12 +218,17 @@ def health(base, hosts, new_clients=0):
                 f'{new_clients} job clients need about {new_clients * CLIENT_ALLOWANCE_KB // 1024} MiB '
                 f'on the controller, which has {available // 1024} MiB available; '
                 f'only {clients_that_fit(available)} would fit above the 2 GiB guard')
-        for percent in re.findall(r'\s(\d+)%\s/', output):
+        percentages = re.findall(r'\s(\d+)%\s/', output)
+        if not percentages:
+            raise RuntimeError('filesystem usage unavailable')
+        for percent in percentages:
             if int(percent) > 85:
                 raise RuntimeError('filesystem usage above 85%')
         swap_total = re.search(r'^SwapTotal:\s+(\d+)', output, re.M)
         swap_free = re.search(r'^SwapFree:\s+(\d+)', output, re.M)
-        if swap_total and swap_free and int(swap_total[1]) > int(swap_free[1]):
+        if not swap_total or not swap_free:
+            raise RuntimeError('swap metrics unavailable')
+        if int(swap_total[1]) != int(swap_free[1]):
             raise RuntimeError('swap is in use; review health before experiment')
     return metrics
 
@@ -231,6 +238,23 @@ def prepare(args):
     target = owned_path(args.hdfs_input, user)
     if exists(target):
         raise RuntimeError('input already exists; refusing to replace it')
+    generate_input(args)
+    run(['hdfs', 'dfs', '-mkdir', '-p', target])
+    local_files = sorted(args.evidence.glob('events-*.jsonl'))
+    upload_files = list(map(str, local_files))
+    if TRANSPORT:
+        remote_input = REMOTE_ROOT + '/runtime/prepared-' + str(time.time_ns())
+        run(['mkdir', '-p', remote_input])
+        scp = ['scp', '-q', '-o', 'BatchMode=yes']
+        if SSH_KEY:
+            scp += ['-i', SSH_KEY]
+        subprocess.run(scp + upload_files + [TRANSPORT + ':' + remote_input + '/'],
+                       stdin=subprocess.DEVNULL, check=True, timeout=60)
+        upload_files = [remote_input + '/' + path.name for path in local_files]
+    run(['hdfs', 'dfs', '-put', *upload_files, target])
+
+
+def generate_input(args):
     args.evidence.mkdir(parents=True, exist_ok=False)
     sketch = FlajoletMartin(128)
     files = [(args.evidence / f'events-{i}.jsonl').open('w', encoding='utf-8', newline='\n')
@@ -250,19 +274,6 @@ def prepare(args):
         manifest['files'].append(dict(name=path.name, bytes=path.stat().st_size,
                                      sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
     (args.evidence / 'input-manifest.json').write_text(json.dumps(manifest, indent=2))
-    run(['hdfs', 'dfs', '-mkdir', '-p', target])
-    local_files = sorted(args.evidence.glob('events-*.jsonl'))
-    upload_files = list(map(str, local_files))
-    if TRANSPORT:
-        remote_input = REMOTE_ROOT + '/runtime/prepared-' + str(time.time_ns())
-        run(['mkdir', '-p', remote_input])
-        scp = ['scp', '-q', '-o', 'BatchMode=yes']
-        if SSH_KEY:
-            scp += ['-i', SSH_KEY]
-        subprocess.run(scp + upload_files + [TRANSPORT + ':' + remote_input + '/'],
-                       stdin=subprocess.DEVNULL, check=True, timeout=60)
-        upload_files = [remote_input + '/' + path.name for path in local_files]
-    run(['hdfs', 'dfs', '-put', *upload_files, target])
     print(json.dumps(manifest, indent=2))
 
 
@@ -341,8 +352,7 @@ def route_batch_output(stream, clients, on_line, stray):
             client.returncode = 255
 
 
-def command_for(input_path, output, name, user):
-    source = (PurePosixPath(REMOTE_ROOT) if REMOTE_ROOT else ROOT) / 'week-07/scripts'
+def streaming_jar():
     if TRANSPORT:
         jars = run(['find', HADOOP_HOME + '/share/hadoop/tools/lib', '-maxdepth', '1',
                     '-name', 'hadoop-streaming-*.jar']).splitlines()
@@ -350,6 +360,11 @@ def command_for(input_path, output, name, user):
         jars = sorted((Path(HADOOP_HOME) / 'share/hadoop/tools/lib').glob('hadoop-streaming-*.jar'))
     if len(jars) != 1:
         raise RuntimeError('expected one Hadoop Streaming jar')
+    return str(jars[0])
+
+
+def command_for(input_path, output, name, user, jar):
+    source = (PurePosixPath(REMOTE_ROOT) if REMOTE_ROOT else ROOT) / 'week-07/scripts'
     properties = {
         'mapreduce.job.name': name,
         'mapreduce.job.reduces': 1,
@@ -365,7 +380,7 @@ def command_for(input_path, output, name, user):
         'mapreduce.map.maxattempts': 1,
         'mapreduce.reduce.maxattempts': 1,
     }
-    command = ['hadoop', 'jar', str(jars[0])]
+    command = ['hadoop', 'jar', jar]
     for key, value in properties.items():
         command += ['-D', f'{key}={value}']
     command += ['-files', ','.join(str(source / p) for p in
@@ -376,15 +391,21 @@ def command_for(input_path, output, name, user):
 
 
 def launch(args):
-    user = identity()
+    if args.execute:
+        user = identity()
+    else:
+        # No SSH, identity lookup or local Hadoop installation for a plan.
+        user = args.hdfs_input.split('/')[2] if args.hdfs_input.startswith('/user/') else ''
+        if not re.fullmatch(r'[A-Za-z0-9_.-]+', user) or user in ('.', '..'):
+            raise ValueError('expected /user/ACCOUNT/input')
     input_path = owned_path(args.hdfs_input, user)
     output_root = owned_path(args.hdfs_output, user)
     if not re.fullmatch(r'[A-Za-z0-9_-]+', args.stage):
         raise ValueError('stage must contain only letters, digits, underscores or hyphens')
     before_clock = time.time()
-    remote_clock = float(run(['python3', '-c', 'import time; print(time.time())'])) if TRANSPORT else before_clock
+    remote_clock = float(run(['python3', '-c', 'import time; print(time.time())'])) if TRANSPORT and args.execute else before_clock
     after_clock = time.time()
-    offset = remote_clock - (before_clock + after_clock) / 2 if TRANSPORT else 0
+    offset = remote_clock - (before_clock + after_clock) / 2 if TRANSPORT and args.execute else 0
     def clock():
         return time.time() + offset
     target = start_epoch(args.start_at) if args.start_at else clock()
@@ -393,13 +414,19 @@ def launch(args):
         raise ValueError('expected all 128 registers')
     rows = [dict(index=i, name=f'week09-{args.stage}-{user}-{i}',
                  output=f'{output_root}/{args.stage}/job-{i}') for i in range(args.jobs)]
+    jar = streaming_jar() if args.execute else '<resolved-at-submission>'
     for row in rows:
-        row['command'] = command_for(input_path, row['output'], row['name'], user)
+        row['command'] = command_for(input_path, row['output'], row['name'], user, jar)
     if not args.execute:
         print(json.dumps(dict(dry_run=True, scheduled_epoch=target, jobs=rows), indent=2))
         return 0
     hosts = [host for host in args.hosts.split(',') if host]
-    if len(hosts) != 4:
+    controller = TRANSPORT or args.controller
+    if len(hosts) != 4 or len({host.split('@')[-1].lower() for host in hosts}) != 4:
+        raise ValueError('--hosts must list four distinct SSH targets')
+    if hosts[0] != controller:
+        raise ValueError('first host must match --gateway or local --controller')
+    if not all(host.strip() == host and not host.startswith('-') for host in hosts):
         raise ValueError('--hosts must list controller and all three workers for health checks')
     print('Checking cluster and VM health before submission...', flush=True)
     health(args.rm_url, hosts, len(rows))
@@ -579,6 +606,8 @@ def main():
     global TRANSPORT, SSH_KEY, REMOTE_ROOT, HADOOP_HOME
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='action', required=True)
+    generate = sub.add_parser('generate', help='build local evidence only, without HDFS')
+    generate.add_argument('--evidence', type=Path, required=True)
     prep = sub.add_parser('prepare')
     prep.add_argument('--hdfs-input', required=True)
     prep.add_argument('--evidence', type=Path, required=True)
@@ -588,6 +617,7 @@ def main():
     batch.add_argument('--jobs', type=int, choices=range(1, 16), default=1)
     batch.add_argument('--expected', type=Path, required=True)
     batch.add_argument('--evidence', type=Path, required=True)
+    batch.add_argument('--controller', help='controller SSH target for local execution without --gateway')
     batch.add_argument('--hosts', default=os.environ.get('HADOOP_HOSTS', ''),
                        help='comma-separated SSH targets: the controller first, then the three workers')
     batch.add_argument('--start-at', help='ISO timestamp with offset; both users choose same time')
@@ -599,6 +629,8 @@ def main():
         part.add_argument('--remote-root', help='absolute POSIX checkout path on controller')
         part.add_argument('--hadoop-home', default=os.environ.get('HADOOP_HOME', '/opt/hadoop'))
     args = parser.parse_args()
+    if args.action == 'generate':
+        return generate_input(args)
     if args.gateway and (not args.remote_root or not args.remote_root.startswith('/')):
         parser.error('--gateway requires an absolute --remote-root')
     TRANSPORT, SSH_KEY, REMOTE_ROOT = args.gateway, args.ssh_key, args.remote_root
