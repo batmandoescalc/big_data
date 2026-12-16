@@ -1,9 +1,10 @@
-# Repository Guide: Topics, Functions, and Results
+# Find the code and results for each week
 
-This page is the cross-week map of the independent study. Each weekly README
-contains the full explanation, commands, evidence, and limitations.
+[Course home](../README.md) · [Research wiki](https://github.com/batmandoescalc/big_data/wiki) · [Glossary](GLOSSARY.md)
 
-To teach the exercise, follow the [instructor setup](INSTRUCTOR_GUIDE.md) from Wikipedia to the student notebook.
+Pick a week to see its commands, results and limits. Jump to [source files](#key-functions-and-scripts) or [findings](#key-results).
+
+For the classroom exercise, [prepare a collection](instructor/README.md) or [start the student notebook](student/README.md).
 
 ## Study outline
 
@@ -23,19 +24,22 @@ To teach the exercise, follow the [instructor setup](INSTRUCTOR_GUIDE.md) from W
 
 ## Architecture and data flow
 
-The controller runs the HDFS NameNode and YARN ResourceManager. Three workers
-run HDFS DataNodes and YARN NodeManagers. HDFS divides and replicates files;
-YARN schedules the mapper and reducer processes close to that data.
+Hadoop has two jobs here. **HDFS** stores copies of file blocks on three
+workers. **YARN** decides where to run each task. The controller keeps the
+file index (NameNode) and allocates resources (ResourceManager). Each
+worker stores blocks (DataNode) and runs tasks (NodeManager).
 
 The classroom exercise runs on a laptop. Follow one article through it.
 
 1. [The topic builder](../week-10/scripts/wiki_topic_dataset.py) records articles and the revisions used to obtain them. A manifest describes the files.
-2. [The loader](../week-11/scripts/notebook_support.py) checks the expected digest, bytes and record count. The offline exercise uses [four synthetic articles](../week-11/tests/fixtures/toy/articles.jsonl) in the same format.
-3. [The student notebook](../week-11/notebooks/student.ipynb) turns each article into a set of adjacent word pairs and compares sets locally. The shared dataset option changes where the input comes from. The analysis stays on the laptop.
+2. [The instructor command](../week-11/scripts/class_topic.py) checks the collection. On confirmation it stages both files and calls the [publisher](../week-10/scripts/hadoop/publish-to-shelf.sh). The students receive a path and fingerprint for that version.
+3. [The loader](../week-11/scripts/notebook_support.py) checks the expected digest, bytes and record count. The offline exercise uses [four synthetic articles](../week-11/tests/fixtures/toy/articles.jsonl) in the same format.
+4. [The student notebook](../week-11/notebooks/student.ipynb) turns each article into a set of adjacent word pairs and compares sets locally. The shared dataset option changes where the input comes from. The analysis stays on the laptop.
 
-The earlier distributed experiments follow a different path:
-
-`source data -> deterministic preparation -> local reference result -> Hadoop result -> normalized comparison -> documented evidence`
+In the distributed experiments, we prepared one input, computed an independent
+local answer and ran Hadoop on the same data. We compared the sorted outputs
+before interpreting the timings. [Week 3](../week-03/README.md) shows how a
+missing row exposed a mistake in a reducer.
 
 ## Key functions and scripts
 
@@ -46,12 +50,12 @@ The earlier distributed experiments follow a different path:
 | Cluster provisioning | [hadoop-poc-rhel9.sh](../week-02/hadoop-poc-rhel9.sh) | Guarded fresh-node Hadoop installation; not an upgrade or recovery script. |
 | Cluster verification | [verify-cluster.sh](../week-02/scripts/verify-cluster.sh) | Checks three HDFS/YARN workers, replication, readback, and a MapReduce acceptance job. |
 | Apollo acquisition | [fetch_apollo11.py](../week-02/scripts/fetch_apollo11.py) | Downloads pinned transcripts and produces a manifest without committing the dataset. |
-| Word count | [mapper.py](../week-02/scripts/wordcount/mapper.py) and `reducer.py` | Tokenizes text, emits `(word, 1)`, then sums each grouped word. |
+| Word count | [mapper.py](../week-02/scripts/wordcount/mapper.py) and [reducer.py](../week-02/scripts/wordcount/reducer.py) | Tokenizes text, emits `(word, 1)`, then sums each grouped word. |
 | Relational preparation | [prepare_relations.py](../week-03/scripts/prepare_relations.py) | Converts transcript headers and multiline speech into utterance and speaker relations. |
 | SQL reference | [sqlite_baseline.py](../week-03/scripts/sqlite_baseline.py) | Loads the relations and performs the reference join and category aggregation. |
-| Reduce-side join | [join_mapper.py](../week-03/scripts/mapreduce/join_mapper.py) and `join_reducer.py` | Tags both relations by speaker key; the reducer buffers values because Hadoop does not guarantee value order. |
+| Reduce-side join | [join_mapper.py](../week-03/scripts/mapreduce/join_mapper.py) and [join_reducer.py](../week-03/scripts/mapreduce/join_reducer.py) | Tags both relations by speaker key; the reducer buffers values because Hadoop does not guarantee value order. |
 | Result verification | [verify_results.py](../week-03/scripts/verify_results.py) | Canonicalizes outputs and requires exact SQLite/Hadoop equality. |
-| Shingling/minhash | [shingle.py](../week-04/scripts/shingle.py) and `minhash.py` | Represents windows as shingle sets and estimates Jaccard similarity with signatures. |
+| Shingling/minhash | [shingle.py](../week-04/scripts/shingle.py) and [minhash.py](../week-04/scripts/minhash.py) | Represents windows as shingle sets and estimates Jaccard similarity with signatures. |
 | LSH | [lsh.py](../week-04/scripts/lsh.py) | Uses signature banding to generate a small candidate-pair set. |
 | Hadoop LSH | [run-hadoop.sh](../week-04/scripts/hadoop/run-hadoop.sh) | Runs distributed banding and pair deduplication with immutable output paths. |
 | Shared timer | [run_timed.py](../common/benchmark/run_timed.py) | Runs a command with a monotonic clock and writes versioned JSON metadata, IDs, counters, and status. |
@@ -60,9 +64,9 @@ The earlier distributed experiments follow a different path:
 | Benchmark matrix | [run-benchmark-matrix.sh](../week-05/scripts/run-benchmark-matrix.sh) | Runs repeated SQLite/Hadoop measurements and exact comparisons at increasing sizes. |
 | Runtime summary | [summarize_runs.py](../week-05/scripts/summarize_runs.py) | Summarizes successful JSON records, retaining first runs and reporting medians. |
 | Streaming sketches | [streaming.py](../week-07/scripts/streaming.py) | Bloom filter, Flajolet-Martin, AMS, and DGIM, each processing one event at a time and checked against an exact answer. |
-| Hadoop Flajolet-Martin | [fm_mapper.py](../week-07/scripts/hadoop/fm_mapper.py) and `fm_reducer.py` | Mappers build per-partition registers; the reducer merges them with `max`. |
+| Hadoop Flajolet-Martin | [fm_mapper.py](../week-07/scripts/hadoop/fm_mapper.py) and [fm_reducer.py](../week-07/scripts/hadoop/fm_reducer.py) | Mappers build per-partition registers; the reducer merges them with `max`. |
 | Real traffic | [run_pageviews.py](../week-08/scripts/run_pageviews.py) | Feeds hourly pageviews into streaming summaries and reference counters. |
-| Capped memory study | [run_memory_study.py](../week-09/scripts/run_memory_study.py) and `memory_probe.py` | Runs one memory-capped process at a time on a worker and records where an exact set is killed and an FM sketch is not. |
+| Capped memory study | [run_memory_study.py](../week-09/scripts/run_memory_study.py) and [memory_probe.py](../week-09/scripts/memory_probe.py) | Runs one memory-capped process at a time on a worker and records where an exact set is killed and an FM sketch is not. |
 | Job burst launcher | [hadoop_burst.py](../week-09/scripts/hadoop_burst.py) | Starts N identical Hadoop Streaming jobs at an agreed time over one SSH connection, watches cluster health, checks each output, and on abort stops its job clients and cancels its own applications. |
 | Dataset recovery | [restore-datasets.sh](../week-10/scripts/restore-datasets.sh) | Rebuilds article files from saved manifests. |
 | Notebook checks | [check_notebooks.py](../week-11/scripts/check_notebooks.py) | Runs the blank starter, key and completed exercise in fresh kernels. |
@@ -88,9 +92,6 @@ The earlier distributed experiments follow a different path:
 
 ## Where to go next
 
-- New reader: start with the root `README.md`, then select a weekly README.
-  Keep the [glossary](GLOSSARY.md) open for unfamiliar terms.
-- Cluster operator: read `week-02/docs/cluster-setup.md` and the safety notes first.
-- Algorithm reader: use Weeks 3-7 and their tests as executable examples.
-- Decision reader: `docs/adr/` records the design choices that span weeks.
-- Results reviewer: use each weekly `Results` and `Runtime` section; raw datasets and private logs stay outside Git.
+- [Design decisions](adr/) explain choices that span several weeks.
+- [Contributing](../CONTRIBUTING.md) covers local tests and cluster safety.
+- [Original cluster setup](../week-02/docs/cluster-setup.md) records the installation. Never rerun the fresh-node installer on an existing VM.

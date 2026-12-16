@@ -35,7 +35,7 @@ and seed 4099 on the full volcanoes dataset.
 
 ## What the instructor can distribute
 
-Start with the [instructor guide](../docs/INSTRUCTOR_GUIDE.md) to collect a category, stage the files in HDFS and check student access.
+Start with the [instructor guide](../docs/instructor/README.md) to collect a category, stage the files in HDFS and check student access.
 
 | Pinned dataset | Articles | Uncompressed JSONL bytes |
 | --- | ---: | ---: |
@@ -58,7 +58,7 @@ and SHA-256. The dataset ID ends with the first 12 hex digits of the hash.
 
 ## Optional instructor runs
 
-- **Shared input.** Give students the dataset ID and full hash from Git.
+- **Shared input.** Verify the shared version and send its [settings and fingerprint](../docs/instructor/02-verify.md).
   The [Week 11 access guide](../week-11/README.md) reads the two published
   files under `/datasets/wikipedia-topics/<dataset-id>/` over SSH.
 - **Online recovery.** Rebuild once from pinned revisions with the commands

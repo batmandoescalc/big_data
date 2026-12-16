@@ -1,0 +1,88 @@
+# Part 1. Collect and publish a topic
+
+[Instructor guide](README.md) · [Next, verify student access](02-verify.md)
+
+Use the [controller terminal](README.md#connect-to-the-controller) in the
+`big_data` folder. Stop at any error. Reuse a published version if it already
+fits your lesson.
+
+## Step 1. Check that you can publish
+
+```bash
+yarn node -list
+hdfs dfs -ls -d "/user/$(whoami)"
+hdfs dfs -test -w "/user/$(whoami)" && echo "Home is writable"
+```
+
+Look for three `RUNNING` workers, your own HDFS folder and `Home is writable`.
+The controller needs HTTPS access to English Wikipedia.
+[Publication](../../week-10/scripts/hadoop/publish-to-shelf.sh) also requires
+existing permission to run noninteractive commands as the `hadoop` service
+account. If you lack it, have the authorized operator review and publish
+the two files under their own account. Keep passwords and keys private.
+
+## Step 2. Choose a category
+
+Try **Sorting algorithms**. To use another subject, change `--category` to
+the English Wikipedia category name and `--topic` to a short label such as
+`graph-theory`. Use lowercase letters, digits and single hyphens.
+
+```bash
+mkdir -p data/week-10
+out=$(mktemp -d data/week-10/topic.XXXXXXXX)
+python3 week-10/scripts/wiki_topic_dataset.py build \
+  --topic sorting-algorithms --category 'Sorting algorithms' \
+  --max-depth 0 --target-bytes 262144 --cache "$out-cache" --out "$out"
+```
+
+![Terminal running the builder. One sorting run collected 34 articles, 249025 bytes, in two requests.](images/week-10-sorting-build.png)
+
+One run collected **34 articles in 249,025 bytes**. Wikipedia changes.
+Use the counts and fingerprint from your own run.
+
+- Depth `0` visits this category. Depth `1` includes its immediate subcategories.
+- The size is a ceiling. The builder stops before the next whole article
+  would exceed it.
+- `$out` names your new folder. Run `echo "$out"` and save the printed path.
+  If you reconnect, restore it with `out='YOUR_SAVED_PATH'` in the repository root.
+
+## Step 3. Review what the class will read
+
+```bash
+python3 week-11/scripts/class_topic.py review "$out"
+```
+
+Look for a dataset ID, article count, actual bytes, a SHA-256 fingerprint
+and the first 30 titles. These are the titles the notebook will compare.
+The [review command](../../week-11/scripts/class_topic.py) runs the same
+file checks as the student notebook. It makes no cluster changes.
+
+Open `less "$out/articles.jsonl"` to sample the text. Press **q** to exit.
+If the results miss the lesson, adjust the category, depth or size and
+repeat Step 2 in a fresh folder. You need at least two articles.
+
+Keep both files together in approved backup storage outside the VMs.
+`articles.jsonl` has one article per line. `manifest.json` records the
+revisions, counts and fingerprint. Retain titles, revision links and CC BY-SA
+attribution. A [rebuild](../../week-10/README.md#optional-instructor-runs)
+depends on the original revisions still being available.
+
+## Step 4. Publish the reviewed version
+
+```bash
+python3 week-11/scripts/class_topic.py publish "$out"
+```
+
+Check the ID and destination. Press **Enter** to cancel or type `publish`
+and press **Enter** to continue. The command copies both files into your
+HDFS home. The publisher checks the cluster and the copy, then makes the
+version visible in one rename.
+
+Look for `Status: HEALTHY`, the same full SHA-256 as Step 3 and
+`PUBLISHED /datasets/wikipedia-topics/<dataset-id>`. A shared version
+must never be overwritten.
+
+If a health check fails or a folder named `_incoming-…` remains, preserve
+the output for the operator. Do not delete data or change permissions to retry.
+
+[Next, check the files and verify student access](02-verify.md)
