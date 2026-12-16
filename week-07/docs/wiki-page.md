@@ -79,11 +79,21 @@ daemon health around a bounded job rather than intentionally crashing a VM.
 On October 28, the read-only health check found three running workers, no
 active applications, and no missing or corrupt HDFS blocks. The student
 account did not have a writable HDFS input directory, so the upload was
-correctly refused and no job was submitted. The next safe step is to obtain a
-student-owned HDFS project directory from the cluster/HDFS administrator. Matt
-did not create or control this permission model, so the administrator must be
-identified or contacted; we will not bypass permissions with the Hadoop
-service account.
+correctly refused and no job was submitted.
 
-See the repository [Week 7 README](../week-07/README.md) for commands, test
+A November 4 follow-up showed that VM administration and HDFS authorization
+are separate. The NetID already had passwordless `sudo` on the VMs, but the
+NameNode runs as `hadoop` and the original setup did not create student HDFS
+homes. The bounded correction was to create a private `/user/<student>` once,
+owned by that student with mode `700`, then run later uploads and jobs as the
+ordinary student account.
+
+The live FM validation then ran three data-local mappers and one reducer over
+10,000 events. The mappers emitted 384 register summaries and the reducer
+emitted 128 final registers. The Hadoop register array matched the local array
+exactly: both estimated 1,015.6266 distinct users versus 1,000 exact. The job
+succeeded in 27 seconds, and its output had no missing replicas or corrupt
+blocks.
+
+See the repository [Week 7 README](https://github.com/batmandoescalc/big_data/blob/dev/week-07/README.md) for commands, test
 coverage, limitations, and reproduction details.

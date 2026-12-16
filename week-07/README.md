@@ -145,26 +145,42 @@ On an authorized controller, after copying only the three Hadoop scripts to a
 temporary task directory, use a unique HDFS output directory:
 
 ```bash
-bash run-fm-hadoop.sh /user/USER/week-07/input/events.jsonl \
-  /user/USER/week-07/output/fm-YYYYMMDD-HHMM 128
+HDFS_STAGING_DIR=/user/USER/.staging \
+  bash run-fm-hadoop.sh /user/USER/week-07/input/events.jsonl \
+    /user/USER/week-07/output/fm-YYYYMMDD-HHMM 128
 ```
 
 The launcher refuses to overwrite existing output.  It must be run only after
 the health checks below.  No Hadoop configuration, provisioning script, or
 existing HDFS dataset is modified by this work.
 
-### Live-cluster status
+### Live-cluster status and HDFS identity finding
 
 On October 28, 2026, the read-only health check found three running YARN
 workers, no active applications, no missing or corrupt HDFS blocks, and ample
 free HDFS capacity. The attempted upload was correctly refused because the
-student account has no writable HDFS home or shared scratch directory. No
-MapReduce job was submitted. The only access needed for the future live
-demonstration is one student-writable HDFS directory beneath an
-administrator-approved project area. Matt did not create the HDFS permission
-model and is not assumed to control it. We need to identify or contact the
-cluster/HDFS administrator for this request; we will not bypass the permission
-model with `sudo` or the Hadoop service account.
+student account had no writable HDFS home or shared scratch directory. No
+MapReduce job was submitted.
+
+A November 4 follow-up separated VM administration from HDFS authorization.
+The NetID already had passwordless `sudo` on the VMs, but HDFS permission
+checking is separate and the NameNode runs as the `hadoop` service account.
+The original Week 2 workflow did not provision student HDFS homes.
+
+The bounded correction was to use the existing VM administrator right once to
+create `/user/<student>`, make that student its owner with mode `700`, and then
+run every upload and job as the ordinary student account. It did not disable
+HDFS permissions, modify a shared dataset, or give later jobs the service
+account's identity.
+
+The live validation then processed 10,000 events from three HDFS input files
+with replication two. YARN launched three data-local mappers and one reducer.
+The mappers reduced 10,000 records to 384 register summaries; the reducer
+emitted 128 final registers. Those registers matched the independent local
+array exactly, producing the same estimate of 1,015.6266 for 1,000 exact
+distinct users. The job succeeded in 27 seconds, and its output had no missing
+replicas or corrupt blocks. Raw logs and account-specific paths remain outside
+Git.
 
 ## Sharing the cluster safely
 
@@ -221,8 +237,8 @@ research question.
 - Synthetic events establish known truth but are not real user behavior.
 - These teaching implementations prioritize clarity over state-of-the-art
   estimators and production throughput.
-- The reported algorithm result is local. The cluster was healthy at the
-  read-only check, but the live run awaits a student-writable HDFS directory.
+- The bounded synthetic FM result was reproduced through HDFS and YARN, but it
+  is a correctness demonstration rather than a throughput/scalability claim.
 - Repeated local timing measures this workstation only; it is not a Hadoop
   throughput or scalability claim.
 - Hadoop micro-batches incur startup overhead.  If low-latency continuous

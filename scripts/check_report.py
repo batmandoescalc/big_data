@@ -188,6 +188,17 @@ def failure_details(weeks, shell):
 
 
 def main():
+    # Windows may default redirected output to CP-1252, which cannot encode the
+    # report's status symbols. UTF-8 keeps the report printable when launched
+    # from PowerShell or Git Bash as well as on Linux and in GitHub Actions.
+    if os.name == "nt":
+        # Child suites spawn the mapper/reducer scripts. Without UTF-8 mode,
+        # Windows may replace curly apostrophes while piping their input.
+        os.environ.setdefault("PYTHONUTF8", "1")
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8", errors="replace")
+
     if len(sys.argv) == 4 and sys.argv[1] == "--suite":
         run_suite(sys.argv[2], sys.argv[3])
         return 0
