@@ -187,6 +187,13 @@ class ContractAndRebuildTest(unittest.TestCase):
             run_cli(["build", "--topic", "sorting", "--category", "Sorting algorithms",
                      "--target-bytes", "100000", "--out", str(self.tmp / "a"), "--cache", ""])
 
+    def test_empty_category_does_not_suggest_a_larger_byte_limit(self):
+        with mock.patch.object(wtd, "walk_levels", return_value=iter([(0, {}, 1)])):
+            with self.assertRaisesRegex(SystemExit, "category name"):
+                run_cli(["build", "--topic", "sorting", "--category", "Sorting algorithms",
+                         "--target-bytes", "100000", "--out", str(self.tmp / "empty")])
+        self.assertFalse((self.tmp / "empty").exists())
+
     def test_target_too_small_writes_nothing(self):
         with self.assertRaisesRegex(SystemExit, "no article fits"):
             run_cli(["build", "--topic", "sorting", "--category", "Sorting algorithms",
