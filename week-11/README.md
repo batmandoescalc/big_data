@@ -169,14 +169,21 @@ Jupyter. Try `Dog breeds` first, then change `CATEGORY` and run all cells
 again. You need internet access, Python 3.9 or newer and Git. The notebook
 downloads and checks the fingerprint of
 [the Week 10 builder](https://github.com/batmandoescalc/big_data/blob/9d09d0bdf7394efbe36cfcbf189509fa6782946d/week-10/scripts/wiki_topic_dataset.py)
-before running it. It reads the named English Wikipedia category and skips
-subcategories.
+before running it.
+
+To find a topic, look for **Categories** at the bottom of an English Wikipedia
+article. Choose a category that lists articles directly. The demo skips
+subcategories, so even a correctly spelled name can yield no usable articles.
 
 `MAX_KIB` sets the article file limit in kibibytes. It starts at 4096
 (4 MiB), the largest value for this demo. If you see **SIZE LIMIT**, the
 next article did not fit. Some candidate pages have no usable text, so
-the number saved can also be smaller without a warning. If the collection
-takes more than four minutes, the notebook stops. Try a narrower category.
+the number saved can also be smaller without a warning.
+
+If collection stops after four minutes, Wikipedia may be slow or limiting
+requests. Wait and retry, or try a smaller category. After any failed run,
+ignore earlier results still on screen. Run **Collect the articles** again
+and check the category and article count before continuing.
 
 Each run creates a folder under `data/` in the kernel working directory.
 The ZIP contains the article text, revision links and manifest. If you try
@@ -191,7 +198,9 @@ the notebook in Colab, download the ZIP before closing the hosted runtime.
 
 We ran the 256 KiB examples on December 14, 2026 and the 4 MiB examples on
 December 16 in local Jupyter with live Wikipedia and an empty cache.
-The times cover collection only. Wikipedia content and response times change.
+Repeating the smaller sorting run on December 16 showed why it stopped.
+Only 34 of 48 candidate pages fit. The times cover collection only.
+Wikipedia content and response times change.
 
 Why do both sorting runs show 435 comparisons? The demo finds the longest
 article in the full collection, then compares only the first 30 articles.

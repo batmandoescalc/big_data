@@ -27,13 +27,13 @@ class TopicDemoTests(unittest.TestCase):
         self.addCleanup(os.chdir, Path.cwd())
         os.chdir(folder.name)
         cells = json.loads(NOTEBOOK.read_text(encoding="utf-8"))["cells"]
-        inputs, collect = ["".join(cell["source"]) for cell in cells if cell["cell_type"] == "code"][:2]
+        inputs, collect, *self.later = ["".join(cell["source"]) for cell in cells if cell["cell_type"] == "code"]
         self.values = {}
         exec(inputs, self.values)
         # A local stand-in keeps this test offline even in a shallow checkout.
-        source = b"# Offline collection stand-in"
-        self.collect = re.sub(r"[a-f0-9]{64}", hashlib.sha256(source).hexdigest(), collect, count=1)
-        download = patch("urllib.request.urlopen", return_value=io.BytesIO(source))
+        self.source = b"# Offline collection stand-in"
+        self.collect = re.sub(r"[a-f0-9]{64}", hashlib.sha256(self.source).hexdigest(), collect, count=1)
+        download = patch("urllib.request.urlopen", side_effect=lambda *a, **kw: io.BytesIO(self.source))
         self.download = download.start()
         self.addCleanup(download.stop)
         command = patch("subprocess.run")
@@ -87,11 +87,40 @@ class TopicDemoTests(unittest.TestCase):
 
     def test_slow_collection_has_a_recovery_step(self):
         self.build.side_effect = subprocess.TimeoutExpired(["builder"], 240)
-        with self.assertRaisesRegex(RuntimeError, "4 minutes.*smaller category"):
+        with self.assertRaisesRegex(RuntimeError, "4 minutes.*retry.*smaller category"):
             self.run_cell()
 
+    def test_wikipedia_connection_errors_are_distinct_from_collection_limits(self):
+        for error, hint in (("urllib.error.URLError: unreachable", "Wikipedia.*connection"),
+                            ("urllib.error.HTTPError: HTTP Error 403: Forbidden", "Wikipedia.*403")):
+            with self.subTest(error=error):
+                self.build.return_value = subprocess.CompletedProcess([], 1, "", "Traceback\n" + error)
+                with self.assertRaisesRegex(RuntimeError, hint):
+                    self.run_cell()
+
+    def test_changing_the_topic_requires_a_new_collection(self):
+        self.sample(False)
+        self.values["CATEGORY"] = "Sorting algorithms"
+        with self.assertRaisesRegex(RuntimeError, "Collect the articles"):
+            exec(self.later[0], self.values)
+
+    def test_failed_rerun_cannot_reuse_previous_results_or_create_an_archive(self):
+        self.sample(False)
+        self.build.side_effect = subprocess.TimeoutExpired(["builder"], 240)
+        with self.assertRaises(RuntimeError):
+            self.run_cell()
+        for index, cell in enumerate(self.later):
+            with self.subTest(index=index), self.assertRaisesRegex(RuntimeError, "Collect the articles"):
+                exec(cell, self.values)
+        self.assertFalse(list(Path("data").glob("*/*.zip")))
+        self.sample(False)
+        with redirect_stdout(io.StringIO()):
+            for cell in self.later:
+                exec(cell, self.values)
+        self.assertEqual(len(list(Path("data").glob("*/*.zip"))), 1)
+
     def test_changed_download_never_runs(self):
-        self.download.return_value = io.BytesIO(b"unexpected builder")
+        self.source = b"unexpected builder"
         with self.assertRaisesRegex(ValueError, "reviewed version"):
             self.run_cell()
         self.build.assert_not_called()
