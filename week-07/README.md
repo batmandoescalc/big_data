@@ -67,10 +67,24 @@ comparison with Hadoop.
 
 | Summary | Exact answer / check | Measured estimate | Logical sketch memory |
 | --- | ---: | ---: | ---: |
-| Bloom filter | 1,000 inserted users had no false negatives | 0.0% positives on 1,000 known-absent probes | 16,384 bytes |
+| Bloom filter | 1,000 users inserted, then 1,000 known-absent names probed | 0 matched (0.0% false positives) | 16,384 bytes |
 | FM distinct users | 1,000 | 1,015.6 (1.56% error) | 128 bytes |
 | AMS second moment | 109,934 | 109,687.5 (0.22% error) | 1,024 bytes |
 | DGIM recent errors | 35 in the last 1,024 events | 38 (8.57% error) | 144 bytes |
+
+**Two different Bloom filter facts.** The 0.0% is a measurement of false
+positives. We asked about 1,000 names that were never inserted, and none
+matched by accident. That can change with other data or a smaller filter. "No
+false negatives" is a property of the design, not a result of those probes.
+Inserting a user turns on that user's bits and nothing ever turns them off, so
+a later lookup must find them. The test suite checks this by looking up values
+it inserted. A separate check on December 16, 2026 looked up all 1,000 users
+from this run and found every one.
+
+The filter here is roomy. Its 1,000 users turned on 4,913 of 131,072 bits, or
+3.7%. Squeeze 400 users into the 2,048-bit filter from the tests and 894 of
+10,000 absent probes match by accident, about 8.9%. All 400 inserted users are
+still found.
 
 **FM accuracy.** The 1.56% error above is one favorable result. Run
 `python3 week-07/scripts/fm_bias.py` to repeat 20 trials with seeds 0–19.
