@@ -286,6 +286,18 @@ class SkipExactTests(unittest.TestCase):
         self.assertTrue(filled["estimates_match_reference"])
         self.assertEqual(filled["algorithms"], full["algorithms"])
 
+    def test_rejects_reordered_reference_before_copying_answers(self):
+        files = find_files(self.folder, set(TOY_DAY))
+        for kind in ("queries", "checkpoints_end_of_each_hour"):
+            with self.subTest(kind=kind):
+                settings = dict(dgim_window=9, dgim_queries=(2, 9), hot_threshold=3)
+                full = run(files, **settings)
+                light = run(files, skip_exact=True, **settings)
+                full["algorithms"]["dgim"][kind].reverse()
+                with self.assertRaisesRegex(ValueError, "DGIM"):
+                    fill_exact_from(light, full)
+                self.assertIsNone(light["algorithms"]["fm"]["exact"])
+
     def test_exact_from_refuses_a_different_dataset(self):
         full = run(find_files(self.folder, set(TOY_DAY)))
         light = run(find_files(self.folder, {1, 2}), skip_exact=True)

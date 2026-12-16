@@ -108,7 +108,7 @@ def main(argv=None) -> int:
     if reference is not None:
         try:
             fill_exact_from(result, reference)
-        except ValueError as error:
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
             print(f"error: {error}", file=sys.stderr)
             return 2
         result["exact_from_file"] = str(args.exact_from)

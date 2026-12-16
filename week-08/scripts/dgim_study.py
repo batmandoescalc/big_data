@@ -57,6 +57,10 @@ def synthetic_bits(length, probability, seed):
 
 def query_lengths(window, count, seed):
     """Return sorted distinct k values: log-spaced plus seeded uniform ones."""
+    if not 1 <= count <= window:
+        raise ValueError("--k-values must be between 1 and --window")
+    if count == 1:
+        return [window]
     ks = {window, 1}
     half = count // 2
     for index in range(half):
@@ -321,7 +325,10 @@ def main():
     args = parser.parse_args()
 
     rs = sorted({int(value) for value in args.rs.split(",")})
-    ks = query_lengths(args.window, args.k_values, args.seed)
+    try:
+        ks = query_lengths(args.window, args.k_values, args.seed)
+    except ValueError as error:
+        parser.error(str(error))
     streams = []
     source = None
     if args.pageviews:

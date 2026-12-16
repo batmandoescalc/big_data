@@ -706,13 +706,19 @@ def fill_exact_from(result: dict, reference: dict) -> dict:
             reference["algorithms"]["fm"].get("exact") is None:
         raise ValueError("reference run has no exact answers")
     algos, ref = result["algorithms"], reference["algorithms"]
+    dgim, ref_dgim = algos["dgim"], ref["dgim"]
+    keys = {"queries": ("last_lines",),
+            "checkpoints_end_of_each_hour": ("after_hour", "lines", "last")}
+    for kind, identity in keys.items():
+        if len(dgim[kind]) != len(ref_dgim[kind]):
+            raise ValueError(f"reference run has different DGIM {kind}; refusing")
+        for row, ref_row in zip(dgim[kind], ref_dgim[kind]):
+            if any(row[key] != ref_row.get(key) for key in identity) or ref_row.get("exact") is None:
+                raise ValueError(f"reference run has incompatible DGIM {kind}; refusing")
     for name, fields in EXACT_FIELDS.items():
         for field in fields:
             algos[name][field] = ref[name][field]
-    dgim, ref_dgim = algos["dgim"], ref["dgim"]
-    for kind in ("queries", "checkpoints_end_of_each_hour"):
-        if len(dgim[kind]) != len(ref_dgim[kind]):
-            raise ValueError(f"reference run has different DGIM {kind}; refusing")
+    for kind in keys:
         for row, ref_row in zip(dgim[kind], ref_dgim[kind]):
             row["exact"] = ref_row["exact"]
     mismatches = [name for name in algos
