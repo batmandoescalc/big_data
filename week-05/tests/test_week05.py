@@ -359,6 +359,26 @@ class TimingTests(unittest.TestCase):
                 self.assertEqual(row["first_seconds"], 99)
                 self.assertEqual(row["median_success_seconds"], ["", 3, 5, 3][i])
 
+    def test_saved_fixture_reproduces_inputs_and_verified_output(self):
+        saved = json.loads((SCRIPTS.parent / "results/local-fixture.json").read_text())
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary) / "fresh.json"
+            run_script(SCRIPTS / "measure_fixture.py", "", output)
+            fresh = json.loads(output.read_text())
+        for key in ("pages_sha256", "namespaces_sha256", "page_rows", "page_bytes"):
+            self.assertEqual(fresh[key], saved[key])
+        expected = b"(main)\t10000\t200000\t1200000\nTemplate\t10000\t200000\t1200000\n"
+        for report in (saved, fresh):
+            self.assertEqual(len(report["pairs"]), 3)
+            for pair in report["pairs"]:
+                self.assertEqual(pair["matched_sha256"], hashlib.sha256(expected).hexdigest())
+                self.assertEqual(pair["sqlite"]["input_rows"], 20000)
+                for engine in ("sqlite", "local_streaming"):
+                    self.assertEqual(pair[engine]["exit_status"], 0)
+                for phase in ("load_index_seconds", "query_seconds"):
+                    self.assertGreater(pair["sqlite"][phase], 0)
+                    self.assertLess(pair["sqlite"][phase], pair["sqlite"]["elapsed_seconds"])
+
     def test_versioned_record_and_counter_parsing(self):
         with tempfile.TemporaryDirectory() as temporary:
             manifest = Path(temporary) / "run.json"
