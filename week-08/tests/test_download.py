@@ -29,6 +29,25 @@ class DownloadTests(unittest.TestCase):
         self.folder = Path(tmp.name)
         self.path = self.folder / dl.file_name("20261027", 0)
 
+    def test_recorded_reports_match_all_original_inputs(self):
+        results = Path(__file__).resolve().parents[1] / "results"
+        saved = json.loads((results / "pageviews-manifest.json").read_text())
+        hashes = {entry["file"]: entry["sha256"] for entry in saved["files"]}
+        self.assertEqual(list(hashes), [dl.file_name("20261027", hour) for hour in range(24)])
+        self.assertEqual(sum(entry["bytes"] for entry in saved["files"]), saved["total_bytes"])
+        for name in ("desktop-full-day.json", "cluster-full-day.json"):
+            dataset = json.loads((results / name).read_text())["dataset"]
+            self.assertEqual(dataset["sha256"], hashes)
+            self.assertEqual(dataset["bytes_gz"], saved["total_bytes"])
+
+    def test_server_size_change_preserves_existing_copy(self):
+        self.path.write_bytes(b"original")
+        with patch.object(dl, "remote_size", return_value=4), redirect_stdout(io.StringIO()), \
+                redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            dl.main(["--out-dir", str(self.folder), "--hours", "00"])
+        self.assertEqual(self.path.read_bytes(), b"original")
+        self.assertFalse((self.folder / "manifest.json").exists())
+
     def test_range_or_full_restart(self):
         for status, body in [(206, b"cd"), (200, b"abcd")]:
             self.path.write_bytes(b"ab")

@@ -52,6 +52,8 @@ class DownloadHelperTests(unittest.TestCase):
         self.assertEqual(parse_hours("0,5,7-8"), [0, 5, 7, 8])
         with self.assertRaises(ValueError):
             parse_hours("22-24")
+        with self.assertRaises(ValueError):
+            parse_hours("0,23-21")
         self.assertEqual(file_name("20261027", 5), "pageviews-20261027-050000.gz")
         self.assertEqual(file_url("20261027", 23),
                          "https://dumps.wikimedia.org/other/pageviews/2026/2026-10/"
@@ -315,6 +317,13 @@ class SkipExactTests(unittest.TestCase):
         self.assertFalse(Path(str(output) + ".x").exists())
 
         self.assertNotIn("hour 01:", refused.stderr)
+        for option, message in [("--hot-threshold", "DGIM"), ("--bloom-capacity", "Bloom")]:
+            refused = subprocess.run([sys.executable, script, *common, "--skip-exact", "--exact-from",
+                                      str(reference), "--output", str(output) + ".x", option, "20"],
+                                     capture_output=True, text=True)
+            self.assertEqual(refused.returncode, 2)
+            self.assertIn(f"different {message} settings", refused.stderr)
+            self.assertNotIn("hour 00:", refused.stderr)
         # A gzip header change preserves file size and every uncompressed line.
         path = self.folder / full["dataset"]["files"][0]
         changed = bytearray(path.read_bytes())

@@ -44,6 +44,8 @@ def parse_hours(text: str) -> list[int]:
             continue
         if "-" in part:
             start, end = (int(x) for x in part.split("-", 1))
+            if not 0 <= start <= end <= 23:
+                raise ValueError(f"invalid hour range: {part!r}")
             hours.update(range(start, end + 1))
         else:
             hours.add(int(part))
@@ -90,6 +92,8 @@ def download(url: str, target: Path, expected: int, retries: int = 3) -> None:
     """Fetch url into target until its size equals expected, resuming if possible."""
     for attempt in range(1, retries + 1):
         have = target.stat().st_size if target.exists() else 0
+        if have == expected:
+            return
         if have > expected:
             have = 0
         headers = {"Range": f"bytes={have}-"} if have else {}
@@ -138,7 +142,7 @@ def verify(directory: Path, manifest: Path, day: str, hours: list[int]) -> int:
 
 
 def main(argv=None) -> int:
-    """Parse arguments, then HEAD (dry run) or download every requested hour."""
+    """Check local files, preview remote sizes or download every requested hour."""
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--day", default="20261027", help="YYYYMMDD (default 20261027)")

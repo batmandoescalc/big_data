@@ -3,7 +3,7 @@
 
 Usage:
     python3 week-08/scripts/run_pageviews.py --input-dir data/week-08/pageviews \\
-        --hours 00-23 --output data/week-08/results/full-day.json
+        --hours 00-23 --output data/week-08/results/desktop-full-day.json
 
 The last selected hour is the Bloom probe hour; earlier hours build the
 filter.  Exact answers use temporary partition files (about 16 bytes per
@@ -13,7 +13,7 @@ On a machine without that much disk (the class head node), run only the
 sketches and take the exact answers from an earlier full run on the same
 files.  The sketch seeds are fixed, so the estimates match number for number:
     python3 week-08/scripts/run_pageviews.py --input-dir DIR --hours 00-23 \
-        --skip-exact --exact-from full-day.json --output cluster-day.json
+        --skip-exact --exact-from desktop-full-day.json --output cluster-full-day.json
 """
 
 from __future__ import annotations
@@ -70,6 +70,12 @@ def main(argv=None) -> int:
             if (dataset["files"] != [path.name for _, path in files]
                     or dataset["hours"] != [hour for hour, _ in files]):
                 raise ValueError("reference run has different dataset files or hours, refusing")
+            if "sha256" not in dataset:
+                raise ValueError("reference lacks SHA-256 hashes, regenerate the full report")
+            bloom = reference["algorithms"]["bloom"]
+            if (bloom["sized_for_keys"] != (args.bloom_capacity if len(files) > 1 else 0)
+                    or bloom["target_false_positive_rate"] != args.bloom_fp):
+                raise ValueError("reference run has different Bloom settings, refusing")
             dgim = reference["algorithms"]["dgim"]
             if (dgim["window_lines"] != args.dgim_window
                     or dgim["hot_threshold_views"] != args.hot_threshold):
@@ -77,7 +83,7 @@ def main(argv=None) -> int:
             if reference["algorithms"]["fm"]["exact"] is None:
                 raise ValueError("reference run has no exact answers")
         hashes = {path.name: sha256_of(path) for _, path in files}
-        if reference is not None and hashes != reference["dataset"].get("sha256"):
+        if reference is not None and hashes != reference["dataset"]["sha256"]:
             raise ValueError("reference run has different dataset hashes, refusing")
     except (OSError, ValueError, KeyError, TypeError) as error:
         print(f"error: {error}", file=sys.stderr)
