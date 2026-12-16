@@ -44,6 +44,8 @@ shingles and evaluated LSH candidates against the entire volcanoes dataset.
 
 ## Optional shared data
 
+For a class topic, follow the [instructor guide](../docs/INSTRUCTOR_GUIDE.md). Students should use the path and full hash for the same assigned version.
+
 ### Shared chess-openings example
 
 | Check | Expected value |

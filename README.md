@@ -7,6 +7,10 @@ The [study guide](docs/REPOSITORY_GUIDE.md) maps all eleven weeks to code
 and results. The [wiki](https://github.com/batmandoescalc/big_data/wiki)
 explains the experiments and their limits.
 
+**Teaching this course?** [Set up a shared Wikipedia topic](docs/INSTRUCTOR_GUIDE.md).
+Use the existing chess dataset or collect a category once and publish it
+for the class. Students download a verified copy and do the analysis locally.
+
 ## Try the student exercise
 
 Start with the [student notebook](week-11/notebooks/student.ipynb).

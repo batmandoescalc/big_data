@@ -35,6 +35,8 @@ and seed 4099 on the full volcanoes dataset.
 
 ## What the instructor can distribute
 
+Start with the [instructor guide](../docs/INSTRUCTOR_GUIDE.md) to collect a category, stage the files in HDFS and check student access.
+
 | Pinned dataset | Articles | Uncompressed JSONL bytes |
 | --- | ---: | ---: |
 | [Volcanoes](manifests/enwiki-volcanoes-051d668567be.json) | 3,406 | 18,509,080 |

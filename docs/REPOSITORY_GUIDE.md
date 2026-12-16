@@ -3,6 +3,8 @@
 This page is the cross-week map of the independent study. Each weekly README
 contains the full explanation, commands, evidence, and limitations.
 
+To teach the exercise, follow the [instructor setup](INSTRUCTOR_GUIDE.md) from Wikipedia to the student notebook.
+
 ## Study outline
 
 | Week | Topic | Main question |
