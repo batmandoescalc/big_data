@@ -92,7 +92,7 @@ Input files use LF newlines across Windows and Linux. Their hashes are in
 
 All seven applications succeeded. Every job launched three mappers and one
 reducer, read 10,000 records, emitted 384 map summaries and wrote 128 final
-registers. The two-job launch spread was 0.019 seconds; four jobs were submitted
+registers. With the earlier launcher, the two-job client launch spread was 0.019 seconds; four clients started
 within 0.056 seconds. With four submitted jobs, some waited while at most two
 ApplicationMasters were observed running. This is evidence of queueing;
 single runs do not establish a general performance curve or a fairness policy.
@@ -229,7 +229,12 @@ python3 week-09/scripts/hadoop_burst.py launch \
 
 The launcher samples the controller clock to estimate workstation offset and
 records the sampling uncertainty. Starts are close in time, not guaranteed to
-be exactly simultaneous. The time each batch was started is recorded. Both
+be exactly simultaneous. The controller's Bash 5 shell records `EPOCHREALTIME` immediately before
+and after each client command. The difference between first and last start
+measures client launch spread. YARN admission happens later. Remote turnaround
+uses those shell timestamps. Local launches use process start and observed
+exit, which includes polling delay. Missing timestamps and old shared batch
+timestamps yield `null` for unavailable measurements. Both
 users must agree on the future epoch, stage, code revision, resource requests and input hashes.
 
 ### Checks before and during a stage
@@ -265,7 +270,7 @@ remains. The guard was left as it is.
 All job clients start from one remote shell script over a single SSH
 connection. Each client's output lines and exit status come back tagged with
 its job number, so per-job logs and application IDs still work. A batch of
-any size is one sign-in, and every client starts together. Monitoring and
+any size is one sign-in, with clients started in parallel. Monitoring and
 cancellation still use their own short connections, one at a time, with
 `ssh -n -T` and a null stdin.
 

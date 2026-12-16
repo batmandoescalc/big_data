@@ -284,7 +284,8 @@ def batch_command(commands):
     # not ignore) keeps the script itself alive to finish the steps below.
     lines = ["trap 'trap : TERM; kill -TERM 0' TERM HUP INT", 'pids=']
     for index, command in enumerate(commands):
-        lines += ['{ ' + shlex.join(command) + ' 2>&1; echo "BURST_EXIT $?"; } | '
+        lines += ['{ echo "BURST_START $EPOCHREALTIME"; ' + shlex.join(command)
+                  + ' 2>&1; status=$?; echo "BURST_END $EPOCHREALTIME"; echo "BURST_EXIT $status"; } | '
                   + f"sed -u 's/^/JOB{index} /' &",
                   'pids="$pids $!"']
     lines += [
@@ -422,6 +423,11 @@ def launch(args):
     def record(row, line, log):
         log.write(line)
         log.flush()
+        stamp = re.fullmatch(r'BURST_(START|END) (\d+[.,]\d+)\s*', line)
+        if TRANSPORT and stamp:
+            key = 'submitted_epoch' if stamp[1] == 'START' else 'client_finished_epoch'
+            row[key] = float(stamp[2].replace(',', '.'))
+            return
         match = re.search(r'application_\d+_\d+', line)
         if match:
             if 'application_id' not in row:
@@ -460,17 +466,17 @@ def launch(args):
         if TRANSPORT:
             # One SSH connection starts every client together. Its stdin stays
             # open for the whole stage; closing it stops the remote clients.
-            started = clock()
+            manifest['timing_source'] = 'controller-shell'
             connection = subprocess.Popen(
                 execution(batch_command([row['command'] for row in rows]), stdin=True),
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.PIPE, text=True)
             for row in rows:
-                row['submitted_epoch'] = started
                 processes.append(BatchClient(connection))
             reader = threading.Thread(target=read_batch, args=(connection, processes), daemon=True)
             reader.start()
             readers.append(reader)
         else:
+            manifest['timing_source'] = 'local-launch-and-poll'
             for row in rows:
                 row['submitted_epoch'] = clock()
                 process = subprocess.Popen(row['command'], stdout=subprocess.PIPE,
@@ -490,7 +496,9 @@ def launch(args):
                 last_health = now
             # The exact name and owner match also discovers an ID that the
             # client has not printed yet.
-            for app in stage_applications(args.rm_url, names, user):
+            applications = stage_applications(args.rm_url, names, user)
+            observed = clock()
+            for app in applications:
                 row = names[app['name']]
                 row['application_id'] = app['id']
                 if row.get('state') != app['state']:
@@ -500,17 +508,20 @@ def launch(args):
                 row['rm_started_ms'] = app.get('startedTime')
                 row['rm_finished_ms'] = app.get('finishedTime')
                 if app['state'] == 'RUNNING' and 'first_observed_running_epoch' not in row:
-                    row['first_observed_running_epoch'] = now
-                snapshots.write(json.dumps(dict(time=now, app=app)) + '\n')
+                    row['first_observed_running_epoch'] = observed
+                snapshots.write(json.dumps(dict(time=observed, app=app)) + '\n')
             snapshots.flush()
             for process, row in zip(processes, rows):
-                if process.poll() is not None and 'client_finished_epoch' not in row:
-                    row.update(client_finished_epoch=now, returncode=process.returncode)
+                status = process.poll()
+                if status is not None and 'returncode' not in row:
+                    row['returncode'] = status
+                    if not TRANSPORT:
+                        row['client_finished_epoch'] = clock()
             save()
-            if all(process.poll() is not None for process in processes):
-                break
-            if any(process.poll() not in (None, 0) for process in processes):
+            if any(row.get('returncode') not in (None, 0) for row in rows):
                 raise RuntimeError('a submission/job client failed')
+            if all('returncode' in row for row in rows):
+                break
             time.sleep(2)
     except (Exception, KeyboardInterrupt) as exc:
         abort_reason = str(exc) or 'interrupted'
@@ -552,6 +563,8 @@ def launch(args):
             registers = canonical_registers(result)
             row['registers_match'] = registers == expected
             row['output_sha256'] = checksum(registers)
+            if 'submitted_epoch' not in row or 'client_finished_epoch' not in row:
+                continue
             row['turnaround_seconds'] = row['client_finished_epoch'] - row['submitted_epoch']
             if 'first_observed_running_epoch' in row:
                 row['observed_am_wait_seconds'] = row['first_observed_running_epoch'] - row['submitted_epoch']

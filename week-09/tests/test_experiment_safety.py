@@ -247,7 +247,7 @@ class SingleConnectionBatchTests(unittest.TestCase):
                                  lambda index, line: None, lambda line: None)
         self.assertEqual([client.poll() for client in clients], [0, 255, 255])
 
-    def remote_launch(self, root, jobs, lines, health):
+    def remote_launch(self, root, jobs, lines, health, registers=None):
         events = []
 
         class Connection:
@@ -256,7 +256,8 @@ class SingleConnectionBatchTests(unittest.TestCase):
             def wait(self, timeout=None):
                 return 0
 
-        registers = ''.join(f'{i}\t0\n' for i in range(128))
+        if registers is None:
+            registers = ''.join(f'{i}\t0\n' for i in range(128))
         finished = {'app': dict(state='FINISHED', finalStatus='SUCCEEDED')}
         with patch.object(burst, 'TRANSPORT', 'alice@controller'), \
              patch.object(burst, 'identity', return_value='alice'), \
@@ -285,6 +286,60 @@ class SingleConnectionBatchTests(unittest.TestCase):
         self.assertEqual([job['application_id'] for job in manifest['jobs']],
                          [f'application_1_{i}' for i in range(10)])
         self.assertTrue(all(job['registers_match'] for job in manifest['jobs']))
+
+    def test_dropped_connection_triggers_cleanup_even_if_all_clients_exited(self):
+        with tempfile.TemporaryDirectory() as directory:
+            code, _, events, manifest = self.remote_launch(
+                Path(directory), 1, ['JOB0 Submitted application application_1_2\n'], lambda *a: {})
+        self.assertEqual(code, 1)
+        self.assertIn('application cancelled', events)
+        self.assertEqual(manifest['cancelled_application_ids'], ['application_1_2'])
+
+    def test_wrong_or_missing_register_fails_validation(self):
+        for count, last in [(127, 0), (128, 1)]:
+            with tempfile.TemporaryDirectory() as directory:
+                registers = ''.join(f'{i}\t{last if i == 127 else 0}\n' for i in range(count))
+                code, _, _, manifest = self.remote_launch(
+                    Path(directory), 1, ['JOB0 BURST_EXIT 0\n'], lambda *a: {}, registers)
+                self.assertEqual(code, 1)
+                self.assertFalse(manifest['jobs'][0]['registers_match'])
+
+    def summarize(self, root):
+        script = Path(burst.__file__).with_name('summarize_hadoop.py')
+        result = subprocess.run([os.sys.executable, str(script), str(root / 'evidence'),
+                                 '--output', str(root / 'report.json')], check=True, text=True, capture_output=True)
+        return json.loads(result.stdout)['stages'][0]
+
+    def test_per_client_controller_times_survive_summary(self):
+        lines = ['JOB1 BURST_START 101.25\n', 'JOB0 BURST_START 101.0\n',
+                 'JOB0 BURST_END 104.0\n', 'JOB0 BURST_EXIT 0\n',
+                 'JOB1 BURST_END 106.25\n', 'JOB1 BURST_EXIT 0\n']
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.remote_launch(root, 2, lines, lambda *a: {})
+            stage = self.summarize(root)
+        self.assertEqual(stage['submitted_spread_seconds'], .25)
+        self.assertEqual(stage['median_client_turnaround_seconds'], 4)
+        self.assertEqual(stage['total_stage_seconds'], 5.25)
+
+    def test_legacy_and_aborted_manifests_leave_unmeasured_times_null(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'evidence').mkdir()
+            jobs = [dict(index=i, submitted_epoch=100, turnaround_seconds=5) for i in range(2)]
+            for aborted in (False, True):
+                manifest = dict(jobs=jobs)
+                if aborted:
+                    jobs[1] = dict(index=1)
+                    manifest['abort_reason'] = 'private cause'
+                (root / 'evidence/manifest.json').write_text(json.dumps(manifest))
+                stage = self.summarize(root)
+                self.assertEqual(stage['aborted'], aborted)
+                self.assertEqual(stage['missing_application_ids'], 2)
+                self.assertNotIn('private cause', json.dumps(stage))
+                for field in ('submitted_spread_seconds', 'total_stage_seconds',
+                              'median_client_turnaround_seconds', 'max_observed_running'):
+                    self.assertIsNone(stage[field])
 
     def test_remote_abort_closes_stdin_before_cancelling(self):
         class Unfinished:
@@ -320,10 +375,17 @@ class BatchScriptProcessTests(unittest.TestCase):
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         self.addCleanup(process.kill)
         self.addCleanup(process.stdout.close)
+        self.addCleanup(process.stdin.close)
         return process
 
     def client_pids(self, process, count):
-        return [int(process.stdout.readline().split()[1]) for _ in range(count)]
+        pids = []
+        while len(pids) < count:
+            line = process.stdout.readline()
+            self.assertTrue(line)
+            if 'BURST_START' not in line:
+                pids.append(int(line.split()[1]))
+        return pids
 
     def assert_all_gone(self, process, pids):
         process.wait(timeout=20)
@@ -336,7 +398,12 @@ class BatchScriptProcessTests(unittest.TestCase):
         process = self.start([['sh', '-c', 'echo first; exit 0'],
                               ['sh', '-c', 'echo second >&2; exit 3']])
         # stdin stays open: the script ends by itself once every client has.
-        self.assertEqual(sorted(process.stdout.read().splitlines()),
+        lines = process.stdout.read().splitlines()
+        for index in range(2):
+            tagged = [line.split() for line in lines if line.startswith(f'JOB{index} ')]
+            self.assertEqual([tagged[0][1], tagged[-2][1]], ['BURST_START', 'BURST_END'])
+            self.assertLessEqual(float(tagged[0][2]), float(tagged[-2][2]))
+        self.assertEqual(sorted(line for line in lines if 'BURST_START' not in line and 'BURST_END' not in line),
                          ['JOB0 BURST_EXIT 0', 'JOB0 first', 'JOB1 BURST_EXIT 3', 'JOB1 second'])
         process.wait(timeout=20)
 
