@@ -29,6 +29,17 @@ class DatasetChecks(unittest.TestCase):
         self.assertTrue(manifest["fixture"])
         self.assertEqual(len(records), 4)
 
+    def test_unicode_separator_inside_article_is_not_a_record_boundary(self):
+        articles = self.root / "articles.jsonl"
+        raw = articles.read_bytes().replace(b"red dogs", "red\u2028dogs".encode())
+        articles.write_bytes(raw)
+        path = self.root / "manifest.json"
+        manifest = json.loads(path.read_text())
+        manifest.update(actual_bytes=len(raw), articles_sha256=hashlib.sha256(raw).hexdigest())
+        path.write_text(json.dumps(manifest))
+        _, records = support.load_dataset(self.root)
+        self.assertIn("red\u2028dogs", records[0]["text"])
+
     def test_changed_bytes(self):
         p = self.root / "articles.jsonl"
         p.write_bytes(p.read_bytes().replace(b"dogs", b"cats"))
