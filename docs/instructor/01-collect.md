@@ -91,7 +91,14 @@ Look for `Status: HEALTHY`, the same full SHA-256 as Step 3 and
 `PUBLISHED /datasets/wikipedia-topics/<dataset-id>`. A shared version
 must never be overwritten.
 
-If a health check fails or a folder named `_incoming-…` remains, preserve
-the output for the operator. Do not delete data or change permissions to retry.
+**If publication stops**, keep the output and the folder names for the
+operator. A `topic-…` folder is your upload. An `_incoming-…` folder is
+an unfinished copy in the library. Leave both alone.
+
+- **Version already exists** or the final check failed after the rename.
+  [Verify the shared version](02-verify.md) with the operator before use.
+- **Version missing.** After the operator resolves the error, repeat Step 4
+  with the same `$out`. It checks the library and stages a fresh copy.
+  No manual cleanup or permission changes are needed.
 
 [Next, check the files and verify student access](02-verify.md)

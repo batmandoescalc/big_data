@@ -72,6 +72,50 @@ class PilotTest(unittest.TestCase):
                 self.assertIn(message, result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
 
+    def test_publication_requires_both_fingerprints_and_positive_health_checks(self):
+        # Exercise the body sent to the service account. No sudo, SSH or Hadoop.
+        script = (SCRIPTS / "hadoop/publish-to-shelf.sh").read_text()
+        body = script.split("source /etc/profile.d/hadoop.sh\n", 1)[1].rsplit("\nEOF", 1)[0]
+        digest = hashlib.sha256(b"articles").hexdigest()
+        name = "enwiki-test-" + digest[:12]
+        manifest = json.dumps({"dataset_id": name, "articles_sha256": digest})
+        recipe = hashlib.sha256(manifest.encode()).hexdigest()
+        stubs = r"""
+set -euo pipefail
+whoami() { echo hadoop; }
+flock() { [[ $MODE != busy ]]; }
+sha256sum() { python3 -c 'import hashlib,sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())'; }
+hdfs() {
+  case "$1 $2" in
+    "dfsadmin -report") printf 'Missing blocks: 0\nBlocks with corrupt replicas: 0\nLive datanodes (3):\n' ;;
+    "dfsadmin -safemode") echo 'Safe mode is OFF' ;;
+    "dfs -test")
+      if [[ $MODE == offline ]]; then echo timeout >&2; return 1; fi
+      [[ $4 == /datasets || $4 == "$PARENT" ]] ;;
+    "dfs -getfacl") [[ $MODE != acl-error ]] ;;
+    "dfs -cat")
+      if [[ $3 == */articles.jsonl ]]; then printf articles
+      else printf '%s' "$MANIFEST"; fi ;;
+    "dfs -stat") echo 8 ;;
+    "dfs -mv") echo RENAMED ;;
+    "fsck "*) [[ $MODE == no-proof ]] && echo 'Total size: 8 B' || echo 'Status: HEALTHY' ;;
+    "getconf -confKey"|"dfs -mkdir"|"dfs -cp") return 0 ;;
+    *) return 2 ;;
+  esac
+}
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            for mode in ("ok", "offline", "acl-error", "wrong-manifest", "busy", "no-proof"):
+                with self.subTest(mode=mode):
+                    data = manifest + (" " if mode == "wrong-manifest" else "")
+                    result = subprocess.run(
+                        ["bash", "-c", stubs + body, "test", "user", "topic", name, digest, "8", recipe],
+                        env=dict(os.environ, HOME=tmp, MANIFEST=data, MODE=mode),
+                        capture_output=True, text=True)
+                    self.assertEqual(result.returncode == 0, mode == "ok", result.stderr)
+                    self.assertEqual("RENAMED" in result.stdout, mode in ("ok", "no-proof"))
+                    self.assertEqual("PUBLISHED " in result.stdout, mode == "ok")
+
     def test_health_requires_public_folders_and_rejects_failed_commands(self):
         script = SCRIPTS / "hadoop/pilot.sh"
         helpers = script.read_text().split("source /etc/profile.d/hadoop.sh")[0]

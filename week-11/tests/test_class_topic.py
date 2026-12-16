@@ -35,6 +35,7 @@ class ClassTopicTests(unittest.TestCase):
         self.recipe.write_text(json.dumps(self.m))
         commands = patch("subprocess.run")
         self.run_command = commands.start()
+        self.run_command.return_value = subprocess.CompletedProcess([], 0, stdout="")
         self.addCleanup(commands.stop)
 
     def invoke(self, action, path):
@@ -115,17 +116,39 @@ class ClassTopicTests(unittest.TestCase):
     @patch("builtins.input", return_value="publish")
     def test_publish_stages_both_files_and_uses_actual_bytes(self, _):
         self.invoke("publish", self.folder)
-        stage = "topic-" + self.name
         commands = [list(map(str, call.args[0])) for call in self.run_command.call_args_list]
-        self.assertEqual(commands[0], ["hdfs", "dfs", "-mkdir", stage])
-        self.assertEqual(commands[1], ["hdfs", "dfs", "-put", str(self.folder / "articles.jsonl"),
+        self.assertEqual(commands[0], ["hdfs", "dfs", "-ls", "-C", "/datasets/wikipedia-topics/"])
+        stage = commands[1][-1]
+        self.assertTrue(stage.startswith("topic-" + self.name + "-"))
+        self.assertEqual(commands[1], ["hdfs", "dfs", "-mkdir", stage])
+        self.assertEqual(commands[2], ["hdfs", "dfs", "-put", str(self.folder / "articles.jsonl"),
                                        str(self.recipe), stage + "/"])
-        self.assertTrue(commands[2][1].endswith("/hadoop/publish-to-shelf.sh"))
-        self.assertEqual(commands[2][2:], [stage, self.name, self.digest, "711"])
+        self.assertTrue(commands[3][1].endswith("/hadoop/publish-to-shelf.sh"))
+        self.assertEqual(commands[3][2:], [stage, self.name, self.digest, "711",
+                                           hashlib.sha256(self.recipe.read_bytes()).hexdigest()])
 
     @patch("builtins.input", return_value="publish")
-    def test_failed_stage_never_starts_publisher(self, _):
+    def test_unavailable_library_or_existing_version_never_stages(self, _):
+        self.run_command.return_value.stdout = "/datasets/wikipedia-topics/" + self.name + "\n"
+        with self.assertRaisesRegex(SystemExit, "already exists"):
+            self.invoke("publish", self.folder)
+        self.assertEqual(self.run_command.call_count, 1)
         self.run_command.side_effect = subprocess.CalledProcessError(1, ["hdfs"])
         with self.assertRaises(SystemExit):
             self.invoke("publish", self.folder)
-        self.assertEqual(self.run_command.call_count, 1)
+        self.assertEqual(self.run_command.call_count, 2)
+
+    @patch("builtins.input", return_value="publish")
+    def test_retry_after_a_partial_upload_or_refusal_uses_a_new_folder(self, _):
+        ok = self.run_command.return_value
+        for step in (1, 2, 3):
+            with self.subTest(step=step):
+                self.run_command.reset_mock()
+                self.run_command.side_effect = [ok] * step + [subprocess.CalledProcessError(1, ["hdfs"])]
+                with self.assertRaisesRegex(SystemExit, "same command"):
+                    self.invoke("publish", self.folder)
+                self.assertEqual(self.run_command.call_count, step + 1)
+                first = self.run_command.call_args_list[1].args[0][-1]
+                self.run_command.side_effect = None
+                self.invoke("publish", self.folder)
+                self.assertNotEqual(first, self.run_command.call_args.args[0][2])

@@ -1,9 +1,11 @@
 """Review a Week 10 collection, publish an approved copy or print notebook settings."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
+import secrets
 import subprocess
 import sys
 
@@ -33,6 +35,21 @@ def settings(manifest):
         "REMOTE_DATASET": SHELF + name,
         "EXPECTED_SHA256": digest,
     }
+
+
+def publish(folder, name, digest, size, destination, recipe_sha):
+    """Each attempt uses a new HDFS home folder. Never trust an earlier partial copy."""
+    listing = subprocess.run(["hdfs", "dfs", "-ls", "-C", SHELF],
+                             stdout=subprocess.PIPE, text=True, check=True)
+    if any(Path(path).name == name for path in listing.stdout.splitlines()):
+        sys.exit(f"{destination} already exists. Nothing was staged or replaced.\n"
+                 "Verify the shared copy from a student account before assigning it.")
+    stage = f"topic-{name}-{secrets.token_hex(6)}"
+    print("Staging in your HDFS home:", stage, flush=True)
+    subprocess.run(["hdfs", "dfs", "-mkdir", stage], check=True)
+    subprocess.run(["hdfs", "dfs", "-put", folder / "articles.jsonl",
+                    folder / "manifest.json", stage + "/"], check=True)
+    subprocess.run(["bash", PUBLISHER, stage, name, digest, size, recipe_sha], check=True)
 
 
 def main(argv=None):
@@ -67,16 +84,19 @@ def main(argv=None):
         if args.action == "review":
             return
 
+        recipe = (folder / "manifest.json").read_bytes()
+        if json.loads(recipe) != manifest:
+            raise ValueError("The manifest changed during review. Check the collection again.")
         print("This will stage both files in your HDFS home and publish to", config["REMOTE_DATASET"])
         if input("Type publish to continue, or press Enter to cancel. ") != "publish":
             sys.exit("Cancelled before staging.")
-        stage = "topic-" + name
-        subprocess.run(["hdfs", "dfs", "-mkdir", stage], check=True)
-        subprocess.run(["hdfs", "dfs", "-put", folder / "articles.jsonl",
-                        folder / "manifest.json", stage + "/"], check=True)
-        subprocess.run(["bash", PUBLISHER, stage, name, digest, size], check=True)
+        publish(folder, name, digest, size, config["REMOTE_DATASET"], hashlib.sha256(recipe).hexdigest())
     except subprocess.CalledProcessError as exc:
-        sys.exit(f"Stopped at {exc.cmd[0]}. Inspect the output and existing folders before retrying.")
+        sys.exit(f"Stopped at {exc.cmd[0]}. Keep any earlier copies.\n"
+                 "Resolve the reported issue, then run the same command. "
+                 "It checks the library first and stages a fresh copy if needed.")
+    except KeyboardInterrupt:
+        sys.exit("Interrupted. Check the library, then run the same command if the version is missing.")
     except EOFError:
         sys.exit("Cancelled before staging.")
     except (OSError, ValueError, KeyError, TypeError) as exc:

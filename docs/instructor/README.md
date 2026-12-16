@@ -70,7 +70,8 @@ your desk and HDFS as the library. A file on your desk is still private.
    hdfs dfs -ls /datasets/wikipedia-topics
    ```
 
-   Expect Python 3.9 or newer and a folder for each published version.
+   Expect Python 3.9 or newer and an `enwiki-…` folder for each published
+   version. Ignore unfinished `_incoming-…` folders.
    Stop on a connection or permission error. The cluster is already installed.
 
 ## Choose a collection
