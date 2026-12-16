@@ -62,6 +62,12 @@ class RecordingResult(unittest.TestResult):
         super().addError(test, err)
         self._record(test, "fail", self._exc_info_to_string(err, test))
 
+    def addSubTest(self, test, subtest, err):
+        super().addSubTest(test, subtest, err)
+        if err is not None:
+            detail = self._exc_info_to_string(err, test)
+            self._record(test, "fail", f"{subtest}\n{detail}")
+
     def addSkip(self, test, reason):
         super().addSkip(test, reason)
         self._record(test, "skip", reason)

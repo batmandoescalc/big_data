@@ -58,3 +58,16 @@ class LocalChecks(unittest.TestCase):
         guide = (root / "docs/REPOSITORY_GUIDE.md").read_text(encoding="utf-8")
         for week in root.glob("week-[0-9][0-9]"):
             self.assertIn(f"](../{week.name}/README.md)", guide)
+
+    def test_failed_subtest_is_a_failure(self):
+        class Sample(unittest.TestCase):
+            def test_records(self):
+                for value in (1, 2):
+                    with self.subTest(record=value):
+                        self.assertEqual(value, 1)
+
+        result = check_report.RecordingResult()
+        Sample("test_records").run(result)
+        suites = [("sample", result.records)]
+        self.assertFalse(check_report.build_report(suites, [])[1])
+        self.assertIn("record=2", check_report.failure_details(suites, []))
