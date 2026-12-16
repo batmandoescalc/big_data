@@ -22,6 +22,11 @@ pairs give a **Jaccard similarity** of 0.75.
 The [worked example](../../week-11/notebooks/instructor-key.ipynb) is public.
 For graded work, give a fresh question and keep the answers private.
 
+For a first lesson, ask students to finish [installation](../student/README.md#step-2-install-jupyter-once)
+before class. Start with the two sentences by hand, then run the notebook.
+Ask for one identical pair, one partial match and one pair with no overlap.
+Students keep their practice answers for the next lesson.
+
 ## Before a class uses the library
 
 - **Arrange access.** Ask the course supervisor who administers the VMs.

@@ -6,11 +6,12 @@ Use the notebook you completed in Part 1. Your instructor manages the library.
 You download a verified copy and compare articles on your computer. You never
 need to collect articles, publish files or start a Hadoop job.
 
-**Before you start**, get three things from your instructor through the course channel.
+**Before you start**, check your instructor's message for these four things.
 
 - Network instructions, your login, the controller address and its host fingerprint.
 - The JSON settings block for this assignment. The [example file](../../week-11/docs/notebook-access.example.json) selects **chess openings only**.
 - The expected dataset ID, article count, byte size and full SHA-256. This fingerprint identifies the article file. Changing one byte changes the fingerprint.
+- The question, how many scores to report, grading and worked-example rules, where and when to submit, and whom to ask for help.
 
 ## Step 1. Test your connection before class
 
@@ -123,10 +124,24 @@ the collection. Even the [best chess pair](../../week-11/README.md#shared-chess-
 scores just 0.134. Section 6 prints `Real topic` because practice answers
 no longer apply.
 
-Write your selected scores and explanation in section 7. Follow the
-[save and submission steps](README.md#step-7-explain-save-and-stop).
-Keep your settings and downloaded articles private. Subsequent runs check
-and reuse your saved copy without contacting the library.
+**Want to see which words match?** After section 5 runs, try this in a new
+code cell. The first line lists titles with their positions. Change `0` and
+`1` to the positions of the two articles you want to compare.
+
+```python
+for i, article in enumerate(sample):
+    print(i, article["title"])
+left, right = sample[0], sample[1]
+print(sorted(shingles(left["text"]) & shingles(right["text"]))[:10])
+```
+
+The last line shows up to ten shared word pairs. Remove the scratch cell
+when you finish unless your instructor asks to see it.
+
+Keep your **Practice** answers. In section 7, add a heading with the assigned
+dataset ID. Under it, answer your instructor's question and include the
+requested scores. Follow the [save and submission steps](README.md#step-7-explain-save-and-stop).
+Subsequent runs check and reuse your saved copy without contacting the library.
 
 ## Go back to the practice articles
 
@@ -155,4 +170,4 @@ $env:CSE4099_DATA_MODE = 'fixture'
 | `JSONDecodeError` | Look for a missing comma or quote. Paste the original JSON again if needed. |
 | `SSH read failed` | Repeat Step 1. If it works, ask your instructor to confirm the path and your read access. |
 | `Dataset differs from the instructor's expected SHA-256` | Compare the path and SHA-256 with the assignment. If they match, stop and tell your instructor. Never edit the hash to make it pass. |
-| `Article file size differs` or `Article SHA-256 differs` | Move the damaged copy inside `data/week-11/` to a separate private folder and run all cells again. |
+| `Incomplete local copy`, `Article file size differs` or `Article SHA-256 differs` | Move the affected folder from `data/week-11/` to a separate private location and run all cells again. |

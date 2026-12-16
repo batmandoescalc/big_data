@@ -149,7 +149,11 @@ def download_dataset(target, remote_root, destination, source_kind="file",
     """
     destination = Path(destination)
     if destination.exists():
-        return load_dataset(destination, max_bytes, expected_sha256)
+        try:
+            return load_dataset(destination, max_bytes, expected_sha256)
+        except (FileNotFoundError, NotADirectoryError):
+            raise ValueError(f"Incomplete local copy. Move the folder {destination.name} "
+                             "to a private location and run the notebook again.") from None
     if shutil.which("ssh") is None:
         raise RuntimeError("Install the OpenSSH client before using VM mode")
     # Validate all configuration before opening an SSH connection.

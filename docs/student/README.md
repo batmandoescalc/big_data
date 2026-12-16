@@ -129,12 +129,15 @@ Check your instructor's rules before using it for graded work.
 
 ## Step 7. Explain, save and stop
 
-1. Double-click the text cell in section 7. Write your explanation and type
-   the scores you want to report. Press **Shift+Enter** to finish editing.
+Keep the practice notebook for Part 2. Submit it only if your instructor asks.
+
+1. Double-click the text cell in section 7. Under **Practice**, write your
+   explanation and three example scores. Choose an identical pair, a partial
+   match and a pair with no shared words. Press **Shift+Enter** to finish.
 2. For a submission, choose **Edit → Clear Outputs of All Cells**. Your
    functions and section 7 answers stay in the notebook.
-3. Choose **File → Save Notebook**. Submit the saved `student.ipynb` as
-   directed by your instructor. Keep `.local/` and `data/` private.
+3. Choose **File → Save Notebook**. If assigned, submit the saved
+   `student.ipynb` as directed. Keep `.local/` and `data/` private.
 4. In the terminal, press **Ctrl+C** twice to stop Jupyter.
 
 To come back later, open a terminal in `big_data` and repeat Step 3.

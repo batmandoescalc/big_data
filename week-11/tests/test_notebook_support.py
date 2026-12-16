@@ -71,6 +71,13 @@ class DatasetChecks(unittest.TestCase):
         with patch("subprocess.Popen", side_effect=AssertionError("network used")):
             self.assertEqual(len(support.download_dataset("alias", "/data/x", self.root)[1]), 4)
 
+    def test_partial_cache_gives_recovery_instructions_and_preserves_files(self):
+        (self.root / "articles.jsonl").unlink()
+        saved = (self.root / "manifest.json").read_bytes()
+        with self.assertRaisesRegex(ValueError, "Incomplete local copy"):
+            support.download_dataset("alias", "/data/x", self.root)
+        self.assertEqual((self.root / "manifest.json").read_bytes(), saved)
+
     def test_all_pairs_is_bounded(self):
         with self.assertRaisesRegex(ValueError, "limited"):
             support.exact_pairs([{}] * 31, lambda x, k: set(), lambda a, b: 0)
