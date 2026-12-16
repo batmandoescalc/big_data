@@ -1,6 +1,6 @@
 # Week 5: Scaling, Join Design, and Runtime Investigation
 
-## Purpose and current status
+## What was measured
 
 Week 5 turns the small Week 3 correctness experiment into a scaling study. It
 asks why SQLite completed the Apollo query in a fraction of a second while the
@@ -8,8 +8,9 @@ original two-job Hadoop pipeline took about 95 seconds, whether that gap changes
 as input grows, and whether Spark is likely to help.
 
 The historical report describes 12 exact Wikipedia comparisons (24 outputs).
-The original timing JSON, source and sample manifests, and cluster logs are
-unavailable here. The tables below preserve those observations. They cannot
+[Noah recovered the 24 original timing records](https://github.com/batmandoescalc/big_data/issues/36)
+and checked all eight medians. Those private files, source and sample
+manifests, and cluster logs are absent from this checkout. The tables below preserve those observations. They cannot
 establish a query speed ratio because SQLite loaded the data inside its timer
 while Hadoop read pre-staged inputs. The largest sample was 2 GiB, short of
 [issue #6](https://github.com/batmandoescalc/big_data/issues/6)'s goal of
