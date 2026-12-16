@@ -54,10 +54,10 @@ for byte (69 requests in 415.7 s).
 ## Limits
 
 - A deleted or hidden revision stops that collection's rebuild. The
-  [recovery command](../README.md#optional-instructor-runs) names the
-  missing revision, tries the other collections and lists any failures.
-  Keep both `articles.jsonl` and `manifest.json` together. An approved
-  off-VM backup location has yet to be confirmed.
+  [recovery guide](../README.md#recover-the-three-collections) starts with
+  a verified download of the three saved collections. If you need to rebuild,
+  the script names missing revisions and tries the other collections.
+  Back up both files separately for any new topic.
 - The plain text comes from our own lossy wikitext conversion. Bulk sets fit
   dumps plus SQL category tables better. We did not build that.
 
