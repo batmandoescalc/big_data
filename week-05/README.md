@@ -7,11 +7,39 @@ asks why SQLite completed the Apollo query in a fraction of a second while the
 original two-job Hadoop pipeline took about 95 seconds, whether that gap changes
 as input grows, and whether Spark is likely to help.
 
-The implementation, local validation, live one-job Apollo validation, and
-Wikipedia timing matrix are complete. Every published Wikipedia result comes
-from preserved JSON timing records, and every SQLite/Hadoop result matched
-exactly. The read-only preflight passed with three HDFS workers, three YARN
-workers, healthy HDFS, replication two, and sufficient capacity.
+The historical report describes 12 exact Wikipedia comparisons (24 outputs).
+The original timing JSON, source and sample manifests, and cluster logs are
+unavailable here. The tables below preserve those observations. They cannot
+establish a query speed ratio because SQLite loaded the data inside its timer
+while Hadoop read pre-staged inputs. The largest sample was 2 GiB, short of
+[issue #6](https://github.com/batmandoescalc/big_data/issues/6)'s goal of
+“a few hundred GB.”
+
+## Reproduce a local comparison
+
+From the repository root, choose a new output filename and run
+
+```bash
+python3 week-05/scripts/measure_fixture.py local-fixture-replay.json
+```
+
+[Saved measurements](results/local-fixture.json) cover three pairs on the
+same 20,000 synthetic rows (2,718,941 fact bytes, two categories, quoted
+Unicode text). Each timer starts before launching Python and ends after
+writing the aggregate. All three result hashes matched. The tests regenerate
+the inputs and check the saved and replayed hashes against known totals.
+
+| Local operation | Median seconds |
+| --- | ---: |
+| SQLite full command | 0.093089 |
+| SQLite database creation, load, index and commit | 0.055992 |
+| SQLite SELECT through fetching all rows | 0.007291 |
+| Local mapper, in-memory sort and reducer command | 0.110919 |
+
+The two SQLite phases sit inside the full command, which also includes
+startup and file output. Local streaming runs Python subprocesses without
+HDFS, YARN or distributed shuffle. This fixture checks the timing boundaries
+and output equality. It cannot reproduce the cluster measurements.
 
 ## What changed from Week 3
 
@@ -52,7 +80,7 @@ Unknown dimension keys fail the mapper instead of disappearing silently.
 During Apollo adaptation, the previously documented 10 unmatched input rows
 are counted and reported before the strict join input is written.
 
-## Apollo validation
+## Historical Apollo validation
 
 The authentic Week 3 relations were converted to the generic Week 5 schema.
 The adapter reported 8,430 source utterances, 8,420 matched records, and 10
@@ -75,8 +103,8 @@ buffer and one distributed job.
 
 | Apollo operation | Wall-clock time |
 | --- | ---: |
-| SQLite generic query | 0.105507 seconds |
-| One-job map-side Hadoop query | 46.585714 seconds |
+| SQLite generic load, index and query | 0.105507 seconds |
+| One-job Hadoop command on staged input | 46.585714 seconds |
 | Historical two-job Week 3 Hadoop pipeline | 95.340955 seconds |
 
 The new live job used two mappers, one reducer, and a combiner. Its 8,420 map
@@ -102,8 +130,8 @@ The experiment initially captured the in-progress October 1 dump, but
 Wikimedia reset that run on October 6: its status returned to `waiting` and its
 temporary article objects returned HTTP 404. Rather than mix snapshots or use
 unverifiable files, the run moved to the latest directory explicitly marked
-`Dump complete`, September 1. The captured immutable manifest makes the exact
-71-file selection reproducible even if status metadata changes later.
+`Dump complete`, September 1. A new capture pins the selection for future use. The historical
+selection cannot be verified against the status URL alone.
 
 The parser reads bzip2 streams directly instead of materializing a giant XML
 file. It creates two generic relations:
@@ -118,7 +146,7 @@ the run, and incomplete page records are counted. Each larger sample begins
 with every complete record in each smaller sample; records are never repeated
 to manufacture scale.
 
-Completed immutable samples:
+Reported samples:
 
 | Target | Actual input bytes | Input rows | SQLite runs | Hadoop runs | Result |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -127,7 +155,8 @@ Completed immutable samples:
 | 1 GiB | 1,073,788,188 | 27,016 | 3 | 3 | 3/3 exact matches |
 | 2 GiB | 2,147,506,425 | 73,557 | 3 | 3 | 3/3 exact matches |
 
-Preparation/download time is recorded separately from query time.
+The historical table excludes source download and preparation. No elapsed
+records for those steps were recovered.
 
 ## Identical query in both engines
 
@@ -146,7 +175,7 @@ exactly for every size where both engines run.
 
 [`common/benchmark/run_timed.py`](../common/benchmark/run_timed.py) is the one
 versioned timing recorder used by the Week 3 launcher, the Week 4 launcher, and
-all Week 5 commands. It uses Python's monotonic performance clock and writes
+the Week 5 benchmark commands. It uses Python's monotonic performance clock and writes
 JSON containing engine, dataset ID, input rows/bytes, UTC start, elapsed time,
 exit status, output rows, application/job IDs, and selected Hadoop counters.
 
@@ -158,16 +187,17 @@ observed first/repeated behavior, not an artificial cold-cache laboratory test.
 
 The original approximately 95-second Week 3 Hadoop result is explained by two
 YARN submissions, container/JVM/Python startup, two shuffle/sort phases, an
-intermediate HDFS write/read, and only one reducer per job. A 2.2 MB input
+intermediate HDFS write/read, and only one reducer per job. About 1 MB of relational input from a 2.2 MB source
 contains too little work to amortize those fixed costs. The Week 5 curve is
 designed to separate that startup floor from throughput at larger sizes.
 
-### Runtime results
+### Historical command times
 
-All times below are wall-clock seconds. The first run is retained separately;
-the median is the middle value of the three successful chronological attempts.
-Download, checksum verification, HDFS staging, and XML normalization are not
-included in these query times.
+All values are seconds. SQLite includes TSV parsing, insertion, indexing,
+query execution and output. Hadoop includes job submission, startup, the
+join and aggregation, and HDFS output. Its input upload falls outside the
+timer. Both exclude download, checksum verification and XML normalization.
+The ratios compare those different command scopes.
 
 | Target | SQLite first | SQLite median | Hadoop first | Hadoop median | Hadoop / SQLite median |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -176,11 +206,9 @@ included in these query times.
 | 1 GiB | 23.747 | 24.368 | 54.312 | 47.122 | 1.93x |
 | 2 GiB | 56.385 | 56.298 | 54.142 | 61.219 | 1.09x |
 
-The result is not that SQLite is universally faster. It is a small-cluster,
-single query comparison. It does show the expected fixed Hadoop startup floor:
-at 2 MiB Hadoop was about 420 times slower, but by 2 GiB the gap had narrowed
-to about 9%. No crossover was observed in this run. Larger inputs or a workload
-with multiple stages may change that conclusion.
+The 2 GiB command medians differ by about 9%. The historical records
+cannot separate SQLite ingestion from query execution or recover Hadoop
+staging costs. Neither query-only nor end-to-end crossover can be inferred.
 
 For scale context, the 1 GiB Hadoop attempt read 1,074,219,660 HDFS bytes,
 launched eight map tasks and one reducer, processed 27,017 input records
@@ -194,40 +222,56 @@ The benchmark does not provision machines or change Hadoop configuration.
 Before staging data, [`preflight-cluster.sh`](scripts/preflight-cluster.sh)
 requires three live HDFS workers, three live YARN workers, a healthy filesystem,
 replication factor two, and 25% capacity headroom above two replicas of the
-planned logical input.
+planned logical input. The matrix totals both TSVs across all samples,
+checks manifest sizes and row counts, and requires four times that total
+free on the runtime filesystem for three SQLite databases plus margin.
 
 Once connected to the approved network, download and normalize on the mounted
 data drive rather than the small root filesystem:
 
 ```bash
-python3 week-05/scripts/fetch_wikipedia.py \
+timer=common/benchmark/run_timed.py
+python3 "$timer" --engine python --dataset-id enwiki-20260901 \
+  --label download --manifest /data/week-05/download.json -- \
+  python3 week-05/scripts/fetch_wikipedia.py \
   --status-url https://dumps.wikimedia.org/enwiki/20260901/dumpstatus.json \
   --output-dir /data/week-05/wikipedia-source \
   --max-compressed 30GiB
 
-python3 week-05/scripts/prepare_wikipedia.py \
+python3 "$timer" --engine python --dataset-id enwiki-20260901 \
+  --label normalize --manifest /data/week-05/normalize.json -- \
+  python3 week-05/scripts/prepare_wikipedia.py \
   --source-manifest /data/week-05/wikipedia-source/source-manifest.json \
   --output-root /data/week-05/samples \
   --snapshot 20260901 \
   --target 2MiB --target 128MiB --target 1GiB --target 2GiB
 ```
 
-Then run the complete matrix from the repository root:
+Use fresh paths for each capture. Resume downloads with `--source-manifest`
+pointing at the full manifest in the output directory. Sharded downloads
+write distinct manifests. Prepare from the full selection with all parts
+present so every checksum can be checked.
+
+Use a fresh run ID for both HDFS roots and the local runtime directory:
 
 ```bash
 bash week-05/scripts/run-benchmark-matrix.sh \
   /data/week-05/samples \
-  /datasets/wikipedia/20260901/week05 \
+  /datasets/wikipedia/20260901/week05-UNIQUE-RUN-ID \
   /results/wikipedia/week05-UNIQUE-RUN-ID \
   /data/week-05/runtime/UNIQUE-RUN-ID
 ```
 
-All HDFS inputs/outputs must be new. Inputs are uploaded with replication two;
-the runner preserves all prior Week 2–4 paths. The original 100 GiB stretch
-target was first reduced to 20 GiB and then to 2 GiB after live measurement
-showed XML normalization was single-core and CPU-bound. The complete 24.96 GiB
-compressed source remains verified for a future parallel or overnight run;
-the live matrix still spans a 1,024-fold change from 2 MiB to 2 GiB.
+Each sample gets one timed HDFS upload (`stage.json`) and three paired
+attempts. Each attempt writes `sqlite.json` for the complete command,
+`phases.json` for SQLite load/index and SELECT, and a nested `hadoop.json`
+for the staged job. The runner verifies each pair and writes first and
+median command times to `runtime-summary.csv`. For a single fresh Hadoop
+run, add the upload to the first job. Repeated jobs reuse that upload.
+
+The team reduced its internal target from 100 to 20 to 2 GiB, citing
+single-core XML normalization. No original normalization timing survives
+here. The reported matrix covers a 1,024-fold range.
 
 ## Spark estimate
 
@@ -257,9 +301,8 @@ and failed timer records, and Hadoop-counter parsing.
 python3 -m unittest discover -s week-05/tests -v
 ```
 
-All 15 Week 5 tests pass locally. The complete Linux-controller regression
-suite also passed: 20 Week 2 tests, 10 Week 3 tests, 22 Week 4 tests, and 15
-Week 5 tests (67 total).
+The offline suite also exercises failed first attempts, median calculation,
+preflight with local stubs, literal quotes, empty inputs and fixture replay.
 
-Generated dumps, TSVs, SQLite databases, timing logs, private access details,
+Generated dumps, TSVs, SQLite databases, private timing logs, private access details,
 and cluster identifiers remain ignored by Git.
