@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 244" width="940" height="244" role="img" aria-labelledby="title desc">
+  <title id="title">Why Park and Garden score 0.75</title>
+  <desc id="desc">Each sentence contains seven word pairs. The first six match. The last pair is the park in one and the garden in the other. Six shared pairs divided by eight distinct pairs equals 0.75.</desc>
+  <rect width="940" height="244" rx="16" fill="#f3f6f8"/>
+  <g font-family="DejaVu Sans, Arial, sans-serif" fill="#102b3b">
+    <g font-size="17" font-weight="bold">
+      <text x="30" y="42">Park</text>
+      <text x="30" y="76">Garden</text>
+    </g>
+    <g font-family="DejaVu Sans Mono, monospace" font-size="21">
+      <text x="130" y="42">red dogs chase blue balls in the <tspan font-weight="bold" fill="#9a4013">park</tspan></text>
+      <text x="130" y="76">red dogs chase blue balls in the <tspan font-weight="bold" fill="#9a4013">garden</tspan></text>
+    </g>
+    <path d="M30 99H910" stroke="#cbd8df"/>
+    <g font-size="16" font-weight="bold">
+      <text x="30" y="130" fill="#07625f">6 shared pairs</text>
+      <text x="686" y="130" fill="#9a4013">2 different endings</text>
+    </g>
+    <rect x="30" y="145" width="636" height="40" rx="6" fill="#ceebe7"/>
+    <rect x="686" y="145" width="224" height="40" rx="6" fill="#ffe4c9"/>
+    <path d="M125 151v28m119-28v28m119-28v28m107-28v28m100-28v28" stroke="#8ac5bd"/>
+    <path d="M790 151v28" stroke="#e9b889"/>
+    <g font-size="16" text-anchor="middle" fill="#084f52">
+      <text x="77" y="171">red dogs</text><text x="184" y="171">dogs chase</text>
+      <text x="303" y="171">chase blue</text><text x="416" y="171">blue balls</text>
+      <text x="520" y="171">balls in</text><text x="618" y="171">in the</text>
+      <text x="738" y="171" fill="#80380e">the park</text><text x="850" y="171" fill="#80380e">the garden</text>
+    </g>
+    <text x="30" y="222" font-size="18" font-weight="bold">Jaccard similarity = 6 shared pairs ÷ 8 distinct pairs = 0.75</text>
+  </g>
+</svg>

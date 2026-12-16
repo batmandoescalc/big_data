@@ -1,29 +1,33 @@
 # Week 11: Article similarity on your computer
 
-Implement three functions and explain which articles share the most word
-pairs. Start with four synthetic articles. Once Jupyter is installed, this
-exercise works offline with no university account or Hadoop job.
+Write three functions and explain which articles share the most word pairs.
+The exercise starts with four synthetic articles and runs on your own
+computer. It never submits a Hadoop job.
 
-## Start offline
+## Choose a guide
 
-1. Keep the cloned repository together. From the root, launch Jupyter with
-   `uv run --no-project --with notebook --with ipykernel python -m notebook`
-   or use an existing Jupyter or VS Code Python kernel. The first install
-   requires internet access. The analysis itself uses only Python 3.9+
-   and the [local helper](scripts/notebook_support.py).
-2. Open the [student starter](notebooks/student.ipynb) and select **Restart
-   Kernel and Run All**. Expect `synthetic-dogs-v1`, four verified records
-   and **INCOMPLETE**. If you have previously configured shared access,
-   set `CSE4099_DATA_MODE=fixture` before launching Jupyter.
-3. Complete `tokenize`, `shingles` and `jaccard` in section 3. Restart and
-   run all cells again. Look for both the small function checks and the
-   six comparison checks to pass. Explain your reasoning in section 7.
-   Share only your code, explanation and small results. Clear private output.
+| You want to | Open |
+| --- | --- |
+| Start the exercise offline | [Student Part 1](../docs/student/README.md) |
+| Verify the articles your instructor assigned | [Student Part 2](../docs/student/02-shared-data.md) |
+| Prepare a topic for a class | [Instructor guide](../docs/instructor/README.md) |
 
-The [instructor key](notebooks/instructor-key.ipynb) is a **public worked
+This page keeps the reference values, the other ways to connect, the limits
+and the maintenance commands.
+
+The [student notebook](notebooks/student.ipynb) is the starter. The
+[instructor key](notebooks/instructor-key.ipynb) is a **public worked
 example**. For graded use, prepare separate questions and expected results.
 For example, ask students to predict and explain the effect of changing the
 shingle length on a new pair of articles.
+
+The analysis uses Python 3.9 or newer and the
+[local helper](scripts/notebook_support.py). An existing Jupyter or VS Code
+Python kernel also works. With uv, run this from the repository root.
+
+```bash
+uv run --no-project --with notebook --with ipykernel python -m notebook
+```
 
 ## Expected answers
 
@@ -34,19 +38,17 @@ shingle length on a new pair of articles.
 | Park copy / Garden | 0.75 |
 | Each of those / Night sky | 0.00 |
 
-Four records give six comparisons and three pairs at the 0.5 threshold.
-Park and Garden each contain seven shingles: six overlap and eight occur in
-their union. These are fixture-specific answers, not expected real-topic scores.
+Four records give six comparisons and three pairs at the 0.5 threshold. Park
+and Garden each contain seven shingles. Six overlap and eight occur in their
+union. Real topics will score differently.
 
-We define two empty sets to have similarity zero. The notebook compares
-at most 30 articles locally. [Week 10](../week-10/README.md) used three-word
+We define two empty sets to have similarity zero. The notebook compares at
+most 30 articles locally. [Week 10](../week-10/README.md) used three-word
 shingles and evaluated LSH candidates against the entire volcanoes dataset.
 
-## Optional shared data
+## Shared chess-openings example
 
-For a class topic, follow the [instructor guide](../docs/INSTRUCTOR_GUIDE.md). Students should use the path and full hash for the same assigned version.
-
-### Shared chess-openings example
+Use these values only when chess openings is the assigned topic.
 
 | Check | Expected value |
 | --- | --- |
@@ -61,49 +63,32 @@ only the first **30**, producing **435** comparisons. Both the helper default
 and the notebook use `MAX_EXACT_ARTICLES = 30`. This prefix is not a random
 sample or an accuracy evaluation of the full topic's LSH candidates.
 
-On December 13, 2026 a second student account verified the shared chess
-files and ran the key and completed starter locally. Earlier SSH tests
-used synthetic data on the VM filesystem and in HDFS. These checks used
-keys. Ordinary HDFS permissions guard against accidental edits, while the
-cluster's simple authentication trusts client usernames.
+In that sample, the highest score was **0.134** for *French Defence* and
+*Sicilian Defence*. None reached 0.5. Articles about the same game can use
+very different wording. The 0.75 practice score comes from two sentences
+that differ by just one word.
 
-### Configure SSH and choose one settings method
+On December 13, 2026 a second student account verified the shared chess files
+and ran the key and completed starter locally. Earlier SSH tests used synthetic
+data on the VM filesystem and in HDFS. These checks used keys. Ordinary HDFS
+permissions guard against accidental edits, while the cluster's simple
+authentication trusts client usernames.
 
-Ask your instructor for the following before connecting.
+## Configure SSH and choose one settings method
 
-1. the approved network/access instructions and SSH host/account or config alias
-2. an absolute readable dataset directory containing `articles.jsonl` and
-   `manifest.json`, and whether it is on the VM filesystem or in HDFS
-3. the expected dataset ID/hash through a trusted course source.
+[Student Part 2](../docs/student/02-shared-data.md) walks through the first
+login and the saved settings file. Students use the JSON issued for their
+assignment and change only their connection details.
 
-HDFS is different from the VM filesystem. A file stored only in HDFS cannot be
-downloaded with ordinary `scp` from a Linux path. The helper supports both:
-`file` reads with `cat`, and `hdfs` uses `hdfs dfs -cat` through SSH.
-Neither mode writes to the VM or HDFS.
+**Saved settings.** The notebook reads `.local/notebook-access.json` at the
+repository root, which Git ignores. The
+[example file](docs/notebook-access.example.json) holds the chess settings.
+Without this file or any overrides, the notebook uses the offline articles.
 
-First run `ssh YOUR_SSH_ALIAS` in a terminal. Check a new host fingerprint
-against the university's trusted instructions before accepting it. Authenticate
-using your authorized key/agent. Then exit the remote shell. The notebook uses
-strict host-key checking and batch authentication so a hidden password prompt
-cannot stall a cell.
-
-**Saved settings.** To avoid configuring every terminal session, copy
-[`notebook-access.example.json`](docs/notebook-access.example.json) to
-`.local/notebook-access.json` at the repository root. Create `.local/` if needed. Replace `YOUR_SSH_ALIAS`
-with your private connection alias. If needed, add `SSH_KEY` with your local
-key filename (use forward slashes on Windows). Do not add a password.
-The `.local/` directory is ignored by Git.
-
-After this one-time setup, restart the notebook kernel and click **Run All**.
-It selects VM mode automatically and shows the real dataset ID, verified count,
-hash and source. Correct downloaded data is reused from the verified local
-cache; it does not contact the VM on every rerun. An unconfigured student's
-copy still starts with the offline fixture.
-
-Environment variables override saved settings.
-
-**Environment variables.** Set the following **before starting Jupyter**, replacing the placeholders. In
-PowerShell:
+**Environment variables.** These override saved settings. Set them **before
+starting Jupyter**. Restarting only the kernel keeps the old values. This
+PowerShell block is for chess openings. For another assignment, replace the
+path, source kind and hash with the issued values.
 
 ```powershell
 $env:CSE4099_DATA_MODE = 'vm'
@@ -113,34 +98,57 @@ $env:CSE4099_SOURCE_KIND = 'hdfs'
 $env:CSE4099_EXPECTED_SHA256 = '9f1e378bd7dbf5be2f7e981567479a672b249e6e13337d9259aa227453d71141'
 # Optional when your SSH config/agent does not select the right key:
 $env:CSE4099_SSH_KEY = "$env:USERPROFILE/.ssh/YOUR_KEY_FILENAME"
-python -m notebook
+.venv\Scripts\python.exe -m notebook week-11/notebooks/student.ipynb
 ```
 
-In Bash/zsh use `export NAME='value'` for the same variables. An SSH config
-alias can carry your private host/account/port settings. Do not put those
-values, a password, or a private key into notebook source, outputs or Git.
-The published helper accepts a simple alias or `user@host`; custom ports belong
-in your SSH config. Restore fixture mode with `CSE4099_DATA_MODE=fixture`.
+In Bash or zsh, use `export NAME='value'` for the same variables. Close the
+terminal when you finish so the overrides do not reach your next session. To
+force the offline articles, set `CSE4099_DATA_MODE` to `fixture`.
 
-The data-access cell downloads a local copy under ignored `data/week-11/`.
-It verifies bytes, SHA-256, schema, IDs and count. Correct cached data is reused;
-changed/partial caches fail rather than being overwritten. For a changed dataset
-at the same source, use a new versioned source path and dataset ID.
-The default data limit is 64 MiB and transfer timeout is 180 seconds per file.
-VM mode requires the trusted expected hash, either through the environment
-variable above or `EXPECTED_SHA256` in the data-access cell. It is checked
-against the downloaded manifest and bytes, including on cache reuse. Obtain it
-from the instructor rather than trusting a server-supplied manifest alone.
+### What the connection does
 
-### Password-only accounts
+The helper accepts a simple SSH alias or `user@host`. Custom ports belong in
+your SSH config. It uses strict host-key checking and batch authentication, so
+a hidden password prompt cannot stall a cell.
+
+HDFS is separate from the VM filesystem. Ordinary `scp` cannot copy a file
+stored only in HDFS. With source kind `file` the helper reads with `cat`. With
+`hdfs` it runs `hdfs dfs -cat` through SSH. Neither writes to the VM or HDFS.
+
+### What the download checks
+
+The notebook saves a local copy under the ignored `data/week-11/` folder. It
+verifies bytes, SHA-256, schema, IDs and count. Later runs check and reuse that
+copy without contacting the VM. A changed or partial copy fails and is never
+overwritten. For a changed dataset, publish a new versioned path and dataset
+ID.
+
+The default data limit is 64 MiB and each file has 180 seconds to transfer. VM
+mode requires the expected hash, from the settings or from `EXPECTED_SHA256`
+in the data-access cell. Get it from the instructor. A manifest from the
+server cannot vouch for itself.
+
+Keep passwords, private keys and connection details out of notebook source,
+outputs and Git.
+
+## Password-only accounts
 
 Do not type the password into a notebook cell or share it with an assistant.
-Use the normal interactive terminal login. A successful password login does
-not automatically give a notebook noninteractive authentication.
+A successful password login does not give the notebook a way to log in by
+itself.
 
-If authorized key/agent authentication is unavailable, download the two files
-interactively in a terminal, for example `scp YOUR_SSH_ALIAS:/approved/path/articles.jsonl
-LOCAL_NEW_FOLDER/` and the corresponding manifest (VM files only). In a private copy, replace the entire data-access cell with the following code, using the absolute path to that directory.
+If authorized key or agent access is unavailable and the files are on the VM
+filesystem, download both in a terminal.
+
+```text
+mkdir LOCAL_NEW_FOLDER
+scp YOUR_SSH_ALIAS:/approved/path/articles.jsonl LOCAL_NEW_FOLDER/
+scp YOUR_SSH_ALIAS:/approved/path/manifest.json LOCAL_NEW_FOLDER/
+```
+
+In a private copy of the notebook, find the line in the data-access cell that
+starts with `manifest, articles =`. Replace that line with the code below.
+Use the full path to your folder and keep the `print` lines.
 
 ```python
 from notebook_support import load_dataset
@@ -148,32 +156,38 @@ manifest, articles = load_dataset(Path('YOUR_LOCAL_DATASET_FOLDER'),
                                   expected_sha256='INSTRUCTOR_PROVIDED_SHA256')
 ```
 
-For HDFS-only data, ask for an approved VM export/download path or authorized
-key/agent access. We have not tested a password-only university account.
+For HDFS-only data, ask for an approved VM export path or authorized key or
+agent access. We have not tested a password-only university account.
 
 ## Optional online topic demo
 
+**This demo is outside the assignment.** Students do not need it to finish
+Part 1 or Part 2. It collects live articles from Wikipedia.
+
 Open the [topic notebook](notebooks/choose-a-wikipedia-topic.ipynb), edit
-`CATEGORY` and `MAX_KIB` in the first code cell, then run all cells. This
-standalone example needs internet access and Python with Git installed. It
-downloads a pinned, hash-checked copy of [the Week 10 builder](https://github.com/batmandoescalc/big_data/blob/5e4919bdc11e5c1f7484c20c0aaf1417ec541f2f/week-10/scripts/wiki_topic_dataset.py)
+`CATEGORY` and `MAX_KIB` in the first code cell, then run all cells. It needs
+internet access and Python with Git installed. It downloads a pinned,
+hash-checked copy of
+[the Week 10 builder](https://github.com/batmandoescalc/big_data/blob/5e4919bdc11e5c1f7484c20c0aaf1417ec541f2f/week-10/scripts/wiki_topic_dataset.py)
 and collects English Wikipedia articles directly in the selected category.
-Run locally in Jupyter, or upload the notebook file to Colab to try it there.
-The timed runs below used local Jupyter. Each run writes under `data/` in the kernel working directory. The ZIP includes the article text,
-revision links and manifest. Download the ZIP before closing a hosted runtime.
+
+Run it in local Jupyter, or upload the notebook file to Colab to try it there.
+Each run writes under `data/` in the kernel working directory. The ZIP includes
+the article text, revision links and manifest. Download it before closing a
+hosted runtime.
 
 | Category (256 KiB cap) | Articles | Article file | Collection time | Pairs compared |
 | --- | ---: | ---: | ---: | ---: |
 | Dog breeds | 5 | 35,445 bytes | 6.6 s | 10 |
 | Sorting algorithms | 34 | 249,025 bytes | 6.9 s | 435 |
 
-These December 14 runs used live Wikipedia and an empty cache. The cap is a
-maximum, and the demo searches only the named category. The analysis finds
-the longest article by word count and ranks pairs from the first 30 articles
-by cosine similarity of word counts. For example, *Dog breed* and
+These December 14 runs used local Jupyter, live Wikipedia and an empty cache.
+The cap is a maximum, and the demo searches only the named category. The
+analysis finds the longest article by word count and ranks pairs from the first
+30 articles by cosine similarity of word counts. For example, *Dog breed* and
 *Hypoallergenic dog breed* scored 0.867 on a 0 to 1 scale. Shared common words
-also affect the score. The timings apply to collection for these two small
-samples. Classroom-scale downloads and a target of 1 GiB still need testing.
+also affect the score. The timings cover collection for these two small samples.
+Classroom-scale downloads and a target of 1 GiB still need testing.
 
 ## Instructor verification
 
@@ -185,11 +199,11 @@ python3 -m unittest discover -s week-11/tests
 uv run --no-project --with nbformat --with nbclient --with ipykernel python week-11/scripts/check_notebooks.py
 ```
 
-The blank starter must report INCOMPLETE without any passing checks. The
-key and a temporary completed starter must pass all six fixture comparisons.
-Append `--vm` only with approved shared settings to exercise both completed
-paths on the verified dataset. The checker never runs the online demo.
+The blank starter must report INCOMPLETE without any passing checks. The key
+and a temporary completed starter must pass all six fixture comparisons. Append
+`--vm` only with approved shared settings to exercise both completed paths on
+the verified dataset. The checker never runs the online demo.
 
 Edit [the generator](scripts/build_notebooks.py) and run
-`python3 week-11/scripts/build_notebooks.py` to regenerate the paired
-notebooks and fixture. Save student work separately before regenerating.
+`python3 week-11/scripts/build_notebooks.py` to regenerate the paired notebooks
+and fixture. Save student work separately before regenerating.

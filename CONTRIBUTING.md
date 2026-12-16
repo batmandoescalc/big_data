@@ -3,19 +3,27 @@
 This repository records an independent study, so a contribution should be
 both technically correct and explainable by the student who submits it.
 
+## Find the right file
+
+The [study map](docs/REPOSITORY_GUIDE.md) links the experiments to their
+source, tests and results. Each week keeps its own scripts and evidence.
+[Design records](docs/adr/) explain decisions that affect several weeks.
+
+- Change the [notebook generator](week-11/scripts/build_notebooks.py) before
+  regenerating the starter and key. Save student edits elsewhere first.
+- Keep the [instructor steps](docs/instructor/README.md) and
+  [student steps](docs/student/README.md) aligned with the commands they run.
+- Keep research interpretation in the [wiki](https://github.com/batmandoescalc/big_data/wiki).
+  Link to source on `main` once a change lands. Preserve historical commit links.
+
 ## Workflow
 
-1. Start from the current `dev` branch and create a descriptively named branch.
-2. Keep one topic per commit where practical.
-3. Run `bash scripts/run-tests.sh` before pushing. GitHub runs the same
-   checks on every pull request; do not merge while they fail. Its summary
-   page shows the same plain-English report. Give each new test class a
-   one-line docstring saying what it proves, because the report uses it.
-4. Document inputs, outputs, limitations, and observed results.
-5. Open a pull request into `dev` for weekly work. Periodic reviewed
-   checkpoints merge `dev` into `main`.
-6. Request review and leave the final checkpoint unmerged until reviewers have
-   examined it.
+1. Start a short-lived branch from an up-to-date `main`.
+2. Keep one topic per commit. Document inputs, observed results and limitations.
+3. Run `bash scripts/run-tests.sh` before pushing. Add a one-line description
+   to each new test class so the report explains what it proves.
+4. Open a pull request into `main`. Request review and wait for reviewers
+   to examine it. Merge only once the checks pass. Retire the branch after merge.
 
 ## Reproducibility expectations
 
@@ -29,8 +37,7 @@ both technically correct and explainable by the student who submits it.
 
 Never commit passwords, authentication prompts, SSH private keys, personal
 identifiers, internal hostnames or IP addresses, large datasets, generated
-databases, or private logs. The existing Hadoop cluster is already provisioned;
-do not rerun the fresh-node installer or reformat storage.
+databases, or private logs.
 
 ## Before a live run
 
@@ -57,5 +64,4 @@ python week-11/scripts/check_notebooks.py
 ```
 
 This runs the blank starter, worked example and a completed student copy in
-fresh kernels. Executed copies stay in the ignored runtime directory. Use
-the [design records](docs/adr/) for the reasons behind the implementation.
+fresh kernels. Executed copies stay in the ignored runtime directory. The blank starter reports `INCOMPLETE`. Both completed runs check all six pairs.

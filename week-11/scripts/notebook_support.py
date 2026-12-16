@@ -128,8 +128,8 @@ def _fetch_file(command, destination, limit, timeout):
                 raise TimeoutError("SSH transfer timed out; check network/access and retry")
             if code:
                 # Do not copy private authentication output into notebook results.
-                raise RuntimeError("SSH read failed (exit {}). Check access in a terminal; "
-                                   "the notebook needs noninteractive key/agent authentication."
+                raise RuntimeError("SSH read failed (exit {}). Test login without a prompt "
+                                   "in a terminal, then check the dataset path and read access."
                                    .format(code))
         finally:
             timer.cancel()
@@ -149,7 +149,11 @@ def download_dataset(target, remote_root, destination, source_kind="file",
     """
     destination = Path(destination)
     if destination.exists():
-        return load_dataset(destination, max_bytes, expected_sha256)
+        try:
+            return load_dataset(destination, max_bytes, expected_sha256)
+        except (FileNotFoundError, NotADirectoryError):
+            raise ValueError(f"Incomplete local copy. Move the folder {destination.name} "
+                             "to a private location and run the notebook again.") from None
     if shutil.which("ssh") is None:
         raise RuntimeError("Install the OpenSSH client before using VM mode")
     # Validate all configuration before opening an SSH connection.

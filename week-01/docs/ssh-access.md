@@ -4,6 +4,11 @@ This guide describes the access pattern without publishing student identifiers,
 keys, IP addresses, or internal server details. Obtain the current hostnames and
 authorization from the project supervisor.
 
+**For the [student notebook](../../docs/student/02-shared-data.md), you need
+only the controller.** Ask your instructor for its approved address, host
+fingerprint and key setup procedure. Check that login works without a prompt
+before class. A password and Duo login alone cannot run inside the notebook.
+
 ## Prerequisites
 
 1. Connect through the network access method approved by UConn. During the
@@ -52,8 +57,9 @@ explicitly with the dedicated private key:
 ssh -i "$env:USERPROFILE\.ssh\id_rsa_uconn_hadoop" YOUR_NETID@CONTROLLER_HOST
 ```
 
-Repeat the approved public-key installation for each worker VM. Installing a key
-on one node does not automatically authorize it on the other nodes.
+Only administrators or researchers who need direct worker access should
+repeat the approved setup for each authorized worker. Installing a key on
+one machine does not authorize it on the others.
 
 ## Common outcomes
 

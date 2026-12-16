@@ -361,6 +361,8 @@ def command_build(args):
     started = time.monotonic()
     lines, pages, stats = build(client, args.topic, seed, args.target_bytes, args.max_depth)
     elapsed = time.monotonic() - started
+    if not pages and not stats["target_reached"]:
+        sys.exit(f"No usable articles in {seed}. Check the category name and search depth.")
     if not pages:
         sys.exit("no article fits in {} bytes; nothing written".format(args.target_bytes))
     data = b"".join(lines)

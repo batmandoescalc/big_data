@@ -33,7 +33,7 @@ DOWNLOAD = '''# This is the data-access cell. Analytics below run on this comput
 # Reads your private .local/notebook-access.json settings if present.
 # With no settings, uses the four-record synthetic fixture (no connection needed).
 # Environment variables override saved settings; see the README for one-time setup.
-# Paste the instructor's public dataset SHA-256 here, or set the environment variable.
+# Use the full fingerprint in your instructor's settings or the environment.
 # Fixture mode does not require a trusted external hash; VM mode does.
 EXPECTED_SHA256 = os.environ.get("CSE4099_EXPECTED_SHA256")
 manifest, articles = configured_dataset(ROOT, expected_sha256=EXPECTED_SHA256)
@@ -76,23 +76,40 @@ def jaccard(left, right):
     return len(left & right) / len(union) if union else 0.0
 '''
 
-CHECKS = '''IMPLEMENTED = all(value is not None for value in (
-    tokenize("Red dogs!"), shingles("red dogs chase"), jaccard({1}, {1})))
-if not IMPLEMENTED:
-    print("INCOMPLETE: implement the three functions above, then rerun this cell.")
+CHECKS = '''checks = [
+    (tokenize, ("A red DOG, 12 balls!",), ["a", "red", "dog", "balls"]),
+    (tokenize, ("Don't visit Café 24!",), ["don", "t", "visit", "caf"]),
+    (shingles, ("A red DOG!",), {("a", "red"), ("red", "dog")}),
+    (shingles, ("A red DOG!", 3), {("a", "red", "dog")}),
+    (shingles, ("red red red",), {("red", "red")}),
+    (shingles, ("red",), set()),
+    (jaccard, ({1, 2}, {2, 3}), 1 / 3),
+    (jaccard, (set(), set()), 0.0),
+]
+IMPLEMENTED = False
+for function, inputs, expected in checks:
+    call = f"{function.__name__}({', '.join(map(repr, inputs))})"
+    answer = function(*inputs)
+    if answer is None:
+        print(f"INCOMPLETE: {function.__name__} returned nothing yet. Finish it in section 3, then run all cells again.")
+        break
+    if answer != expected:
+        print(f"INCOMPLETE: {function.__name__} needs a fix in section 3. Run all cells after editing.")
+        print("  We ran     ", call)
+        print("  Expected   ", expected)
+        print("  Yours gave ", answer)
+        break
 else:
-    assert tokenize("Red DOGS, 12 balls!") == ["red", "dogs", "balls"]
-    assert shingles("red dogs chase") == {("red", "dogs"), ("dogs", "chase")}
-    assert shingles("red") == set()
-    assert jaccard({1, 2}, {2, 3}) == 1 / 3
-    assert jaccard(set(), set()) == 0.0
-    try:
-        shingles("red dogs", 0)
-    except ValueError:
-        pass
+    for k in (0, -1):
+        try:
+            shingles("red dogs", k)
+        except ValueError:
+            continue
+        print(f"INCOMPLETE: shingles must raise ValueError for k={k}.")
+        break
     else:
-        raise AssertionError("k=0 must raise ValueError")
-    print("PASS: small function checks. Now inspect the article results.")
+        IMPLEMENTED = True
+        print("PASS: small function checks. Now inspect the article results.")
 '''
 
 ANALYTICS = '''pairs = None
@@ -152,13 +169,13 @@ Calculate exact article similarity locally. Start offline using the bundled data
 The default four-record fixture is original synthetic text, not Wikipedia data.
 No Hadoop job is submitted. Python 3.9+ is sufficient for the analysis code.
 
-Start with **Restart Kernel and Run All**. See [setup and VM access](../README.md).
+Start with **Restart Kernel and Run All Cells**. See the [student guide](https://github.com/batmandoescalc/big_data/blob/main/docs/student/README.md).
 Do not save connection details or authentication output in a shared notebook.
 ''' if not instructor else f'''# Wikipedia data on your computer: {title}
 
 This public worked example uses four synthetic articles by default.
 For graded work, prepare separate questions and expected answers.
-See [setup, limitations and tested access](../README.md).
+See the [instructor guide](https://github.com/batmandoescalc/big_data/blob/main/docs/instructor/README.md) and [tested limits](https://github.com/batmandoescalc/big_data/blob/main/week-11/README.md).
 '''), cell("markdown", "## 1. Find the helper code"), cell("code", SETUP),
                  cell("markdown", '''## 2. Load and check the data
 
@@ -170,33 +187,49 @@ student's home is not a shared course dataset. The default limit is 64 MiB.
 '''), cell("code", DOWNLOAD),
                  cell("markdown", '''## 3. Your functions
 
-Implement `tokenize`, `shingles` and `jaccard`. Word 2-shingles are overlapping
-pairs of tokens. For example, `red dogs chase` gives `(red, dogs)` and
-`(dogs, chase)`. Jaccard divides the number of shared shingles by the number
-of distinct shingles in either article. Use the stated empty-set convention.
+Implement `tokenize`, `shingles` and `jaccard`. For this exercise, lowercase
+the text and keep runs of the letters a through z. A digit, apostrophe or
+accented letter ends a word. For example, `Café` becomes `caf`.
+
+Use those same words for shingles. With k = 2, `red dogs chase` gives
+`(red, dogs)` and `(dogs, chase)`. Jaccard divides the number of shared
+shingles by the number of distinct shingles in either article. Two empty
+sets score zero in this exercise.
 '''), cell("code", SOLUTION if instructor else STUDENT, tags=["solution" if instructor else "exercise"]),
                  cell("markdown", "## 4. Check the small cases"), cell("code", CHECKS),
                  cell("markdown", '''## 5. Compare a bounded local sample
 
-This exact comparison is a correctness baseline, not a scalable all-pairs method.
-For a large dataset it only uses the first 30 records. That prefix cannot establish
-precision/recall for the Week 10 volcanoes LSH output. A later extension can evaluate
-LSH against a complete bounded reference using the same shingling rules.
+Each article pairs with every other article once. Four articles give six pairs.
+For larger collections, we compare only the first 30 articles, giving 435 pairs.
+The first 30 may tell a different story from the full collection.
+
+Here we calculate every score in that sample. [Week 10](https://github.com/batmandoescalc/big_data/blob/main/week-10/README.md)
+tested a shortcut on all 3,406 volcano articles. MinHash summarizes each article
+with a short signature. Locality-sensitive hashing (LSH) groups similar signatures
+to suggest which pairs deserve a closer look. We need a full reference with the
+same word groups to count the pairs that shortcut missed.
 '''), cell("code", ANALYTICS), cell("markdown", "## 6. Expected fixture results"), cell("code", EXPECTED),
                  cell("markdown", '''## 7. Explain what happened
 
 - Which dataset ID, count and byte size did you verify? Was this synthetic or real data?
-- Which steps ran on the VM and which ran on your own computer?
-- Why does Park/Garden score 0.75? List the shared and different word pairs.
-- What does changing k do? What information do these word rules discard?
-- Why would an all-pairs calculation become expensive? Where could MinHash/LSH help?
-- For a real topic, inspect a few titles: are they on topic? Do not generalize from a prefix.
+- Which steps, if any, ran on a VM? Which ran on your computer?
+- For practice, explain why Park and Garden score 0.75. List shared and different word pairs.
+- What does changing k do? Try `shingles("red dogs chase blue balls", 3)` in a new cell
+  after section 3. Keep the default at 2 for the exercise. What do the word rules discard?
+- Why do comparisons grow so quickly? Where could MinHash and LSH help?
+- For a real topic, inspect a few titles. Do they fit the topic? Explain the limits of your sample.
 
-**Your explanation:** _Write here._
+### Practice
 
-Submit your functions, explanation and small results. Clear private connection
-settings and outputs before sharing. The unfilled starter reports INCOMPLETE;
-running it successfully is not the same as completing the exercise.
+_Write your explanation and three example scores here._
+
+### Assigned collection
+
+_If assigned, replace this heading with the dataset ID. Add your answer and
+the requested scores here. Keep your practice answers above._
+
+Save your functions, explanation and small results in the notebook. Clear cell
+outputs before sharing it. Keep connection settings and downloaded data private.
 ''')]
         if instructor:
             cells.append(cell("markdown", '''## Instructor notes

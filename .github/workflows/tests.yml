@@ -1,4 +1,4 @@
-# Runs the local test suites on every push and pull request to dev and main,
+# Runs the local test suites on every pull request and on pushes to main,
 # so a reviewer can see a green or red check before reading the diff. The
 # check's summary page shows a plain-English report of what was tested.
 # No cluster access, credentials, or datasets are used.
@@ -6,9 +6,8 @@ name: Local tests
 
 on:
   push:
-    branches: [dev, main]
+    branches: [main]
   pull_request:
-    branches: [dev, main]
 
 permissions:
   contents: read

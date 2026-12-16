@@ -71,6 +71,13 @@ class DatasetChecks(unittest.TestCase):
         with patch("subprocess.Popen", side_effect=AssertionError("network used")):
             self.assertEqual(len(support.download_dataset("alias", "/data/x", self.root)[1]), 4)
 
+    def test_partial_cache_gives_recovery_instructions_and_preserves_files(self):
+        (self.root / "articles.jsonl").unlink()
+        saved = (self.root / "manifest.json").read_bytes()
+        with self.assertRaisesRegex(ValueError, "Incomplete local copy"):
+            support.download_dataset("alias", "/data/x", self.root)
+        self.assertEqual((self.root / "manifest.json").read_bytes(), saved)
+
     def test_all_pairs_is_bounded(self):
         with self.assertRaisesRegex(ValueError, "limited"):
             support.exact_pairs([{}] * 31, lambda x, k: set(), lambda a, b: 0)
@@ -154,6 +161,13 @@ class TransportChecks(unittest.TestCase):
             with self.assertRaises(TimeoutError):
                 support._fetch_file([sys.executable, "-c", "import time; time.sleep(10)"],
                                     Path(tmp) / "result", 10, 0.1)
+
+    def test_read_failure_mentions_the_path_and_keeps_ssh_details_private(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            command = [sys.executable, "-c", "import sys; sys.exit('private detail')"]
+            with self.assertRaisesRegex(RuntimeError, "path") as error:
+                support._fetch_file(command, Path(tmp) / "result", 10, 10)
+            self.assertNotIn("private detail", str(error.exception))
 
     def test_failed_transfer_leaves_no_final_cache(self):
         with tempfile.TemporaryDirectory() as tmp:
