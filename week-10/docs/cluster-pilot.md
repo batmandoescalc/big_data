@@ -138,6 +138,26 @@ for all articles: mostly short stubs, such as "Ridge Cone" and "Moraine Cone"
 (0.96). Only 2 pairs reach 0.8, and one of them is two short lists with 7 and
 8 shingles.
 
+## What did the search match?
+
+The search often found the same introductory sentence on two different
+lists. At 0.5, **172 of the 198 confirmed pairs** have two titles starting
+with “List of”. In **163 pairs**, both pages are lists with at most 20
+words each after cleaning. Just 27 pages account for those 163 pairs.
+
+For example, the lists for Cambodia and South Africa describe different
+places. The [text cleaner](../scripts/wiki_topic_dataset.py) removes the
+tables. The two remaining introductions have 12 and 14 words. They share
+9 of 13 distinct three-word groups, giving a score of **9 / 13 ≈ 0.69**.
+The wording explains the match. The score tells us little about how
+similar the volcanoes themselves are.
+
+To check the counts, start with the [saved candidates](../tests/fixtures/volcanoes-pairs.tsv)
+and the [pinned volcanoes file](../README.md#optional-instructor-runs).
+Keep pairs scoring at least 0.5 under the [pilot rules](../scripts/pair_accuracy.py).
+Check both titles and count words in each cleaned text with the
+[Week 4 tokenizer](../../week-04/scripts/shingle.py).
+
 ## Storage and limits
 
 The six shared files in the [publication log](shelf-run-log.txt) total

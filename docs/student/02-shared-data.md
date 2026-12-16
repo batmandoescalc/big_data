@@ -132,11 +132,16 @@ code cell. The first line lists titles with their positions. Change `0` and
 for i, article in enumerate(sample):
     print(i, article["title"])
 left, right = sample[0], sample[1]
-print(sorted(shingles(left["text"]) & shingles(right["text"]))[:10])
+print("Word counts:", len(tokenize(left["text"])), len(tokenize(right["text"])))
+shared = shingles(left["text"]) & shingles(right["text"])
+print(sorted(shared, key=lambda pair: (-len(pair[0] + pair[1]), pair))[:10])
 ```
 
-The last line shows up to ten shared word pairs. Remove the scratch cell
-when you finish unless your instructor asks to see it.
+The last line shows up to ten shared word pairs, longest first. This helps
+you spot topic words among common pairs like “of the”. The order changes
+only the display. Check the word counts too. A [short introduction](../../week-10/docs/cluster-pilot.md#what-did-the-search-match)
+can account for most of a match. Remove the scratch cell when you finish
+unless your instructor asks to see it.
 
 Keep your **Practice** answers. In section 7, replace **Assigned collection**
 with the dataset ID. Under it, answer your instructor's question and include the

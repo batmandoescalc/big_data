@@ -38,7 +38,9 @@ Students keep their practice answers for the next lesson.
   Ask the administrator about resets and where to back up the two files off the VM.
 - **Rehearse.** Have every student [test login without a prompt](../student/02-shared-data.md#step-1-test-your-connection-before-class).
   Stagger the first downloads. We have not tested a whole class at once.
-  Keep the four practice articles ready if access fails.
+  Keep the four practice articles ready if access fails. If the university
+  approves a separate file transfer, rehearse the [local folder steps](../../week-11/README.md#password-only-accounts)
+  with both files and the same trusted fingerprint.
 
 ## Connect to the controller
 
