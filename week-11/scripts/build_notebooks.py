@@ -148,7 +148,7 @@ def main():
         title = "Instructor key" if instructor else "Student starter"
         cells = [cell("markdown", f'''# Wikipedia data on your computer: {title}
 
-**Goal:** read a verified dataset from a VM, then calculate article similarity locally.
+Calculate exact article similarity locally. Start offline using the bundled data.
 The default four-record fixture is original synthetic text, not Wikipedia data.
 No Hadoop job is submitted. Python 3.9+ is sufficient for the analysis code.
 
@@ -156,12 +156,11 @@ Start with **Restart Kernel and Run All**. See [setup and VM access](../README.m
 Do not save connection details or authentication output in a shared notebook.
 ''' if not instructor else f'''# Wikipedia data on your computer: {title}
 
-Completed reference for the student starter. Keep this key out of the student
-distribution until solutions are released. The public research repo is not a
-secure answer-key store. Default input is synthetic, not Wikipedia content.
+This public worked example uses four synthetic articles by default.
+For graded work, prepare separate questions and expected answers.
 See [setup, limitations and tested access](../README.md).
 '''), cell("markdown", "## 1. Find the helper code"), cell("code", SETUP),
-                 cell("markdown", '''## 2. Pull and check the data
+                 cell("markdown", '''## 2. Load and check the data
 
 In fixture mode this reads the bundled example. In VM mode this downloads
 `manifest.json` and `articles.jsonl` using your existing SSH authentication.
@@ -181,7 +180,7 @@ of distinct shingles in either article. Use the stated empty-set convention.
 
 This exact comparison is a correctness baseline, not a scalable all-pairs method.
 For a large dataset it only uses the first 30 records. That prefix cannot establish
-precision/recall for Max's full-dataset LSH output. A later extension can evaluate
+precision/recall for the Week 10 volcanoes LSH output. A later extension can evaluate
 LSH against a complete bounded reference using the same shingling rules.
 '''), cell("code", ANALYTICS), cell("markdown", "## 6. Expected fixture results"), cell("code", EXPECTED),
                  cell("markdown", '''## 7. Explain what happened
