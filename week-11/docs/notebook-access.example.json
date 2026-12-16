@@ -1,0 +1,7 @@
+{
+  "DATA_MODE": "vm",
+  "SSH_TARGET": "YOUR_SSH_ALIAS",
+  "SOURCE_KIND": "hdfs",
+  "REMOTE_DATASET": "/datasets/wikipedia-topics/enwiki-chess-openings-9f1e378bd7db",
+  "EXPECTED_SHA256": "9f1e378bd7dbf5be2f7e981567479a672b249e6e13337d9259aa227453d71141"
+}

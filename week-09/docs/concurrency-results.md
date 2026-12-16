@@ -71,7 +71,7 @@ This is an interrupted experiment: 30 submitted, 16 completed, 14 cancelled.
 It is not 30 successful completions and not 30 jobs running at once. It did
 not test the 20-seconds-per-job prediction.
 
-### The controller ran out of memory
+### Controller memory pressure triggered the safety stop
 
 Every submitted job has a job client, a JVM that runs on the controller and
 waits for the job. YARN does not count that memory.

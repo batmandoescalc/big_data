@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "dataset_id": "synthetic-dogs-v1",
+  "fixture": true,
+  "topic": "synthetic-demo",
+  "actual_bytes": 711,
+  "article_count": 4,
+  "articles_sha256": "df361cf232fe2b4f1b0e8a0993ec0dce14a9875d49e46ca2e2e7447663e92f66",
+  "license": "CC0-1.0; original synthetic teaching sentences, not Wikipedia content",
+  "note": "IDs and example.org URLs are teaching labels, not real Wikipedia revisions"
+}

@@ -248,7 +248,9 @@ What it says:
   sorts them, which costs 88 more seconds and 2.4 times the CPU.
 - **The gap grows with the data.**  FM's shuffle is capped at 4,096 lines
   per mapper however big the input gets.  The exact job's shuffle grows with
-  every new line, and its reducers' memory grows with the number of pages.
+    every new line. The sorted Python reducer itself keeps only a previous
+    key and running count; Hadoop's shuffle/sort and JVM resources are separate
+    from that constant-state reducer logic.
 - **The price is 3.26% error** on this seed (expected about 1.6%).
 
 Sanitized results: [`results/cluster-distinct-run-1.tsv`](results/cluster-distinct-run-1.tsv).
