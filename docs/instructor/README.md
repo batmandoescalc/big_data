@@ -6,6 +6,8 @@ You choose the articles. Everyone in class downloads the same version and
 compares the text on their own computer. Students never need to collect
 articles, publish files or submit a Hadoop job.
 
+![An article travels from Wikipedia to the instructor’s collection, then to the read-only university library. Students compare articles on their own laptops.](images/article-journey.svg)
+
 | What you want to do | Start here |
 | --- | --- |
 | Teach without university access | [Run the four practice articles](../student/README.md). Compare *Park* and *Garden* by hand. |
