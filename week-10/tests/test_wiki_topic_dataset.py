@@ -183,7 +183,7 @@ class ContractAndRebuildTest(unittest.TestCase):
         original = (self.tmp / "a/manifest.json").read_bytes().replace(b"\n", b"\r\n")
         (recipes / "b.json").write_bytes(original)
         out = self.tmp / "restored"
-        args = ["restore", "--manifests", str(recipes), "--out", str(out), "--cache", ""]
+        args = ["restore", str(recipes), str(out), "--cache", ""]
         client = FakeClient()
         errors = io.StringIO()
         with mock.patch.object(wtd, "Client", return_value=client), mock.patch.object(wtd, "BATCH", 2), \
@@ -205,7 +205,7 @@ class ContractAndRebuildTest(unittest.TestCase):
 
     def test_failed_write_leaves_no_partial_dataset_and_allows_a_retry(self):
         out = self.tmp / "restore"
-        args = ["restore", "--manifests", str(self.tmp / "a"), "--out", str(out), "--cache", ""]
+        args = ["restore", str(self.tmp / "a"), str(out), "--cache", ""]
         original = Path.write_bytes
 
         def fail_manifest(path, content):
@@ -221,7 +221,9 @@ class ContractAndRebuildTest(unittest.TestCase):
         self.assertIn("disk full", errors.getvalue())
         self.assertEqual(list(out.iterdir()), [])
         run_cli(args)
-        self.assertEqual((out / self.manifest["dataset_id"] / "articles.jsonl").read_bytes(), self.data)
+        saved = out / self.manifest["dataset_id"]
+        self.assertEqual((saved / "articles.jsonl").read_bytes(), self.data)
+        self.assertEqual(saved.stat().st_mode, (self.tmp / "a").stat().st_mode)
 
     def test_rebuild_fails_loudly_when_text_changes(self):
         wiki = copy.deepcopy(TINY_WIKI)
@@ -321,9 +323,11 @@ class ClientRetryTest(unittest.TestCase):
             return client, client._fetch("https://example.invalid/")
 
     def test_connection_reset_then_success(self):
-        client, body = self.fetch_with([wtd.urllib.error.URLError("reset"), TimeoutError(), '{"ok":1}'])
+        with contextlib.redirect_stderr(io.StringIO()) as messages:
+            client, body = self.fetch_with([wtd.urllib.error.URLError("reset"), TimeoutError(), '{"ok":1}'])
         self.assertEqual(body, '{"ok":1}')
         self.assertEqual(client.retries, 2)
+        self.assertIn("retry 1 of 6", messages.getvalue())
 
     def test_maxlag_reply_is_retried(self):
         maxlag = '{"error":{"code":"maxlag","info":"lagged"}}'
@@ -353,6 +357,16 @@ class ClientRetryTest(unittest.TestCase):
         with mock.patch.object(client, "_fetch", return_value='{"query":{"badrevids":[{"revid":1}]}}'):
             with self.assertRaisesRegex(RuntimeError, "revisions unavailable.*1"):
                 wtd.revision_texts(client, [1])
+
+    def test_cached_missing_revision_explains_how_to_check_wikipedia_again(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            client = wtd.Client(tmp)
+            with mock.patch.object(client, "_fetch", return_value='{"query":{"pages":[]}}') as fetch:
+                with self.assertRaisesRegex(RuntimeError, "revisions unavailable"):
+                    wtd.revision_texts(client, [1])
+                with self.assertRaisesRegex(RuntimeError, "revisions unavailable.*--cache ''"):
+                    wtd.revision_texts(client, [1])
+                fetch.assert_called_once()
 
 
 if __name__ == "__main__":

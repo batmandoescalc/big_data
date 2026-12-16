@@ -90,8 +90,10 @@ the failures after `NOT RESTORED` and exits with status 1.
 - If an existing copy is incomplete or different, keep it for inspection.
   To rebuild in a fresh folder, run
   `bash week-10/scripts/restore-datasets.sh week-10/manifests data/week-10/retry`.
-  If the error names a damaged cache file, add `--cache ''` to that command.
-- If Wikipedia hides or deletes a revision, recover `articles.jsonl` and
+- If a saved Wikipedia reply is damaged or says a revision is missing, run
+  `bash week-10/scripts/restore-datasets.sh --cache ''` to check Wikipedia
+  directly. This still skips completed collections.
+- If a revision is still unavailable, recover `articles.jsonl` and
   `manifest.json` together from a backup. A new category crawl can give
   different articles. An approved off-VM backup location is still unconfirmed.
 

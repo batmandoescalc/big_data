@@ -138,7 +138,10 @@ class Client:
             if attempt == self.max_retries:
                 break
             self.retries += 1
-            time.sleep(_retry_delay(retry_after, attempt))
+            delay = _retry_delay(retry_after, attempt)
+            print(f"Waiting {delay:g} seconds before retry {attempt + 1} of {self.max_retries}.",
+                  file=sys.stderr, flush=True)
+            time.sleep(delay)
         raise RuntimeError(f"Wikipedia is still busy after {self.max_retries} retries. Try again later.")
 
     def query_all(self, params):
@@ -258,6 +261,10 @@ def _revision_content(data):
         raise ValueError("Invalid Wikipedia revision response. Retry with --cache ''.") from error
 
 
+def _cache_hint(client):
+    return " Retry with --cache '' to check Wikipedia directly." if client.cache_hits else ""
+
+
 def revision_texts(client, revision_ids):
     """Map revision_id -> (page_id, wikitext) for pinned revisions, in batches of 50."""
     texts = {}
@@ -269,7 +276,7 @@ def revision_texts(client, revision_ids):
             texts.update(_revision_content(data))
         missing = [r for r in batch if r not in texts]
         if missing:
-            raise RuntimeError("revisions unavailable (deleted or hidden?): {}".format(missing[:10]))
+            raise RuntimeError(f"revisions unavailable (deleted or hidden?): {missing[:10]}.{_cache_hint(client)}")
         if len(revision_ids) > BATCH:
             print(f"Read {start + len(batch)} of {len(revision_ids)} revisions", file=sys.stderr, flush=True)
     return texts
@@ -353,7 +360,8 @@ def rebuild_lines(client, manifest):
                 page["revision_id"], page_id, page["article_id"]))
         line = record_line(page_id, page["revision_id"], page["title"], topic, wikitext_to_text(wikitext))
         if sha256_hex(line) != page["record_sha256"]:
-            raise RuntimeError("record for revision {} does not match the manifest".format(page["revision_id"]))
+            raise RuntimeError(f"record for revision {page['revision_id']} does not match the manifest."
+                               + _cache_hint(client))
         lines.append(line)
     return lines
 
@@ -504,8 +512,7 @@ def restored_copy(out, original, manifest):
     if not out.exists() and not out.is_symlink():
         return False
     articles, recipe = out / "articles.jsonl", out / "manifest.json"
-    if (not out.is_symlink() and all(p.is_file() and not p.is_symlink() for p in (articles, recipe))
-            and recipe.read_bytes() == original):
+    if articles.is_file() and recipe.is_file() and recipe.read_bytes() == original:
         digest = hashlib.sha256()
         count = 0
         with articles.open("rb") as stream:
@@ -521,9 +528,11 @@ def restored_copy(out, original, manifest):
 
 def command_restore(args):
     """Keep the request rate across datasets, but report failures separately."""
-    paths = sorted(args.manifests.glob("*.json"))
+    manifest_dir = Path(args.manifests or REPO_ROOT / "week-10" / "manifests")
+    out_root = Path(args.out or REPO_ROOT / "data" / "week-10" / "restored")
+    paths = sorted(manifest_dir.glob("*.json"))
     if not paths:
-        sys.exit(f"no manifests in {args.manifests}")
+        sys.exit(f"no manifests in {manifest_dir}")
     client = Client(args.cache, args.requests_per_minute)
     failed = []
     for path in paths:
@@ -533,15 +542,17 @@ def command_restore(args):
             if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", manifest["dataset_id"]):
                 raise ValueError("invalid dataset_id. Use a single folder name.")
             name = manifest["dataset_id"]
-            out = args.out / name
+            out = out_root / name
             if restored_copy(out, original, manifest):
                 print(f"already restored {name}", flush=True)
                 continue
             print(f"rebuilding {name}", flush=True)
-            args.out.mkdir(parents=True, exist_ok=True)
-            with tempfile.TemporaryDirectory(dir=args.out) as tmp:
-                summary = rebuild_dataset(client, manifest, original, Path(tmp))
-                Path(tmp).rename(out)
+            out_root.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=out_root) as tmp:
+                # Keep the temporary folder private and let the normal umask apply to the dataset.
+                staged = Path(tmp) / name
+                summary = rebuild_dataset(client, manifest, original, staged)
+                staged.rename(out)
             print(json.dumps(summary), flush=True)
         except INPUT_ERRORS as error:
             print(f"{name}: {error}", file=sys.stderr)
@@ -592,8 +603,8 @@ def main(argv=None):
     r.add_argument("--out", required=True)
     r.set_defaults(func=command_rebuild)
     restore = sub.add_parser("restore", parents=[common], help="restore a folder of saved manifests")
-    restore.add_argument("--manifests", type=Path, required=True)
-    restore.add_argument("--out", type=Path, required=True)
+    restore.add_argument("manifests", nargs="?", help="manifest folder (default: week-10/manifests)")
+    restore.add_argument("out", nargs="?", help="output root (default: data/week-10/restored)")
     restore.set_defaults(func=command_restore)
     args = parser.parse_args(argv)
     args.func(args)

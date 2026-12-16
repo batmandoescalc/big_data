@@ -51,6 +51,10 @@ class PilotTest(unittest.TestCase):
                                       capture_output=True, text=True)
 
             self.assertIn("already restored toy", restore().stdout)
+            original = root / "original"
+            data.rename(original)
+            data.symlink_to(original, target_is_directory=True)
+            self.assertIn("already restored toy", restore().stdout)
             manifest.write_text("{}")
             self.assertIn("refusing to overwrite", restore().stderr)
             manifest.write_text(recipe)
@@ -84,6 +88,8 @@ class PilotTest(unittest.TestCase):
 
     def test_bad_inputs_stop_before_network_access(self):
         for command, message in [
+            (["bash", SCRIPTS / "restore-datasets.sh", "--cache", "",
+              "--requests-per-minute", "0"], "positive and finite"),
             ([sys.executable, SCRIPTS / "wiki_topic_dataset.py", "survey", "--category",
               "X", "--requests-per-minute", "0"], "positive and finite"),
             (["bash", SCRIPTS / "hadoop/publish-to-shelf.sh"], "Usage:"),
