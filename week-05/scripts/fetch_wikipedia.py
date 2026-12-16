@@ -49,6 +49,8 @@ def select_parts(status, max_compressed_bytes):
             if not selected:
                 raise ValueError("first dump part exceeds --max-compressed")
             break
+        if not metadata.get("sha1"):
+            raise ValueError(f"missing checksum: {name}")
         selected.append(
             {
                 "name": name,
@@ -67,7 +69,7 @@ def load_manifest_parts(path, max_compressed_bytes):
     manifest = json.loads(path.read_text(encoding="utf-8"))
     parts = full_selection(manifest)
     required = {"name", "url", "bytes", "sha1"}
-    if not parts or any(not required.issubset(part) for part in parts):
+    if any(not required.issubset(part) or not part["sha1"] for part in parts):
         raise ValueError("source manifest contained no complete dump-part records")
     total = sum(int(part["bytes"]) for part in parts)
     if total > max_compressed_bytes:
@@ -83,10 +85,11 @@ def shard_parts(parts, count, index):
 
 def download(part, output_dir):
     destination = output_dir / part["name"]
+    if not part.get("sha1"):
+        raise ValueError(f"missing checksum: {destination}")
     if destination.exists():
-        if destination.stat().st_size == part["bytes"] and (
-            not part["sha1"] or hash_file(destination, "sha1") == part["sha1"]
-        ):
+        if (destination.stat().st_size == part["bytes"]
+                and hash_file(destination, "sha1") == part["sha1"]):
             return destination
         raise ValueError(f"existing file does not match manifest: {destination}")
     temporary = destination.with_suffix(destination.suffix + ".part")
@@ -95,7 +98,7 @@ def download(part, output_dir):
             target.write(chunk)
     if temporary.stat().st_size != part["bytes"]:
         raise ValueError(f"download size mismatch: {part['name']}")
-    if part["sha1"] and hash_file(temporary, "sha1") != part["sha1"]:
+    if hash_file(temporary, "sha1") != part["sha1"]:
         raise ValueError(f"download checksum mismatch: {part['name']}")
     temporary.replace(destination)
     return destination
@@ -154,7 +157,12 @@ def main():
         name = f"source-manifest.shard-{args.shard_index}-of-{args.shard_count}.json"
     destination = args.output_dir / name
     # Resuming from the pinned file in place needs no new manifest.
-    if not args.source_manifest or args.source_manifest.resolve() != destination.resolve():
+    if args.shard_count > 1 and destination.exists():
+        previous = json.loads(destination.read_text(encoding="utf-8"))
+        for key in ("parts", "shard_count", "shard_index", "full_selection_parts"):
+            if previous.get(key) != manifest[key]:
+                parser.error(f"shard selection differs from {destination}")
+    elif not args.source_manifest or args.source_manifest.resolve() != destination.resolve():
         with destination.open("x", encoding="utf-8") as target:
             target.write(json.dumps(manifest, indent=2) + "\n")
     if not args.manifest_only:

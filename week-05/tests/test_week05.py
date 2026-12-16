@@ -96,6 +96,27 @@ class WikipediaPreparationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "does not match manifest"):
                 fetch.download(part, destination)
 
+    def test_preparation_rechecks_checksum_before_creating_samples(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "test.xml"
+            source.write_text(XML, encoding="utf-8")
+            part = dict(name=source.name, url=source.as_uri(), bytes=source.stat().st_size,
+                        sha1=hashlib.sha1(source.read_bytes()).hexdigest())
+            manifest = root / "source-manifest.json"
+            manifest.write_text(json.dumps({"parts": [part]}))
+            args = ["--source-manifest", manifest, "--snapshot", "test",
+                    "--output-root", root / "samples", "--target", "100"]
+            source.write_text(XML.replace("Moon", "Mars"), encoding="utf-8")
+            result = run_script(SCRIPTS / "prepare_wikipedia.py", "", *args, check=False)
+            self.assertIn("checksum mismatch", result.stderr)
+            self.assertFalse((root / "samples").exists())
+            source.write_text(XML, encoding="utf-8")
+            run_script(SCRIPTS / "prepare_wikipedia.py", "", *args)
+            self.assertTrue((root / "samples/sample-100/pages.tsv").is_file())
+            with self.assertRaisesRegex(ValueError, "missing checksum"):
+                fetch.download(dict(part, sha1=None), root)
+
     def test_dump_part_selection_is_ordered_and_bounded(self):
         status = {
             "jobs": {
@@ -135,7 +156,10 @@ class WikipediaPreparationTests(unittest.TestCase):
             run_script(SCRIPTS / "fetch_wikipedia.py", "", *args, "--shard-count", 2)
             self.assertEqual(path.read_text(), original)
             shard = root / "source-manifest.shard-0-of-2.json"
-            self.assertEqual(json.loads(shard.read_text())["parts"], parts[::2])
+            captured = shard.read_bytes()
+            self.assertEqual(json.loads(captured)["parts"], parts[::2])
+            run_script(SCRIPTS / "fetch_wikipedia.py", "", *args, "--shard-count", 2)
+            self.assertEqual(shard.read_bytes(), captured)
             result = run_script(SCRIPTS / "prepare_wikipedia.py", "", "--source-manifest",
                                 shard, "--snapshot", "test", "--output-root", root / "out",
                                 "--target", "1", check=False)
