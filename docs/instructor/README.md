@@ -86,6 +86,10 @@ your desk and HDFS as the library. A file on your desk is still private.
    **No such file or directory?** Ask the operator whether this is a first
    setup or a reset. If a reset lost the library, locate the approved backups.
    For the three collections below, [recover the saved files](../../week-10/README.md#recover-the-three-collections).
+   Have the operator [check access](01-collect.md#step-1-check-access), set
+   `out` to each recovered folder on the controller and
+   [review and publish it](01-collect.md#step-3-review-what-the-class-will-read).
+
    For a confirmed first setup, [publish the first topic](01-collect.md).
    The publisher creates the shared folder.
 

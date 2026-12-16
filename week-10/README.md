@@ -72,6 +72,7 @@ and SHA-256. The dataset ID ends with the first 12 hex digits of the hash.
 
 Download the [spare copy (8.7 MB)](https://github.com/batmandoescalc/big_data/releases/download/week-10-collections-v1/week-10-collections.tar.xz).
 From the repository root on Linux or WSL, set `archive` to the downloaded file.
+On WSL, a Windows browser usually saves it in `/mnt/c/Users/YOUR_NAME/Downloads/`.
 These commands check its SHA-256 and extract only into a new folder.
 
 ```bash
@@ -85,7 +86,12 @@ printf '%s  %s\n' 'f09e5db31db136003c90c988c50515dfe77367ef30fc074f4a5eac5ac1b17
 Look for `OK` and three `enwiki-…` folders in `data/week-10/restored/`.
 Each contains `articles.jsonl` and `manifest.json`. Keep the article titles
 and revision links for credit under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
-If `restored` already exists, keep it and check the copies there first.
+
+- **`No such file` for the archive?** Check the path in `archive` first.
+- **`File exists` for `restored`?** Keep that folder. To check a collection,
+  run `python3 week-11/scripts/class_topic.py review` followed by its folder path.
+  For a fresh copy, change `restored` to `spare` in both lines above and
+  use that folder for the accuracy check below.
 
 **If the download fails or the checksum differs**, leave the archive unopened.
 Rebuild from Wikipedia with Bash, Python 3.9+ and internet access.
