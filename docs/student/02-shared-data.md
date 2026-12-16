@@ -98,6 +98,9 @@ Nothing should print. If a name appears, see the table below. Then
 
 ## Step 4. Verify the articles
 
+If section 2 stops with an error, ignore any scores still on screen from an
+earlier run. [Fix the error](#if-something-goes-wrong) and repeat Step 3.
+
 In section 2, compare **all four values** with your instructor's message.
 The ID, count, bytes and all 64 characters of the SHA-256 must match.
 Check that the source is the VM and the synthetic flag is `False`.
@@ -181,4 +184,6 @@ $env:CSE4099_DATA_MODE = 'fixture'
 | `Cannot read the downloaded manifest` or `Download exceeded its byte limit` | Run all cells again. If it happens again, repeat the `whoami` check in Step 1. Tell your instructor which collection failed and whether anything besides your account name appeared. |
 | `The download stopped early` or `Download failed verification` | No copy was saved. Check your connection and run all cells again. If it repeats, tell your instructor. |
 | `Dataset differs from the instructor's expected SHA-256` | Compare the path and SHA-256 with the assignment. If they match, stop and tell your instructor. Never edit the hash to make it pass. |
-| `Incomplete local copy`, `Cannot read local manifest.json`, `Article file size differs` or `Article SHA-256 differs` | Move only the folder named in the error from `data/week-11/` to a separate private location. Run all cells again. |
+| `A copy appeared during the download` | Let the other notebook finish. Run all cells again to check and reuse its copy. |
+| `Incomplete local copy`, `Cannot read local manifest.json` or `Missing or invalid dataset ID` | Wait for any other download to finish. If the error persists, move only the named folder from `data/week-11/` to a private location. Run all cells again. |
+| `Article file size differs`, `Article count differs` or `Article SHA-256 differs` | Set aside the named folder as above. Run all cells again. If the check fails again, tell your instructor. |
