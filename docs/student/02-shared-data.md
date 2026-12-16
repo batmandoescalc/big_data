@@ -150,8 +150,10 @@ Subsequent runs check and reuse your saved copy without contacting the library.
 
 ## Go back to the practice articles
 
-Stop Jupyter and open a new terminal in `big_data`. Use the command for your
-system. Close this terminal when you finish to return to your assignment.
+Stop Jupyter and open a new terminal in `big_data`. The command below skips
+your saved settings even if the file is broken. Look for `synthetic-dogs-v1`
+in section 2. To return to the assignment, stop Jupyter, close this terminal
+and repeat Step 3.
 
 **macOS, Linux or WSL**
 
@@ -172,7 +174,8 @@ $env:CSE4099_DATA_MODE = 'fixture'
 | --- | --- |
 | `synthetic-dogs-v1` instead of the assigned ID | Check for `.local/notebook-access.json` inside `big_data` with no extra `.txt`. Confirm `DATA_MODE` is `vm` and repeat Step 3. |
 | A `CSE4099_` name in a fresh terminal | Run `unset NAME` on macOS, Linux or WSL, or `Remove-Item Env:NAME` in PowerShell. Use the full name shown and start Jupyter in that terminal. |
-| `JSONDecodeError` | Look for a missing comma or quote. Paste the original JSON again if needed. |
+| `Invalid JSON in .local/notebook-access.json` | Check the line shown and the one above. Use straight double quotes (`"`) in place of curly quotes (`“ ”`). Put a comma after every setting except the last. |
+| `Replace YOUR_SSH_ALIAS` | Put the connection name you tested in Step 1 in the `SSH_TARGET` field. Check Step 3 for old terminal settings. |
 | `SSH read failed` | Repeat Step 1. If it works, ask your instructor to confirm the path and your read access. |
 | `Dataset differs from the instructor's expected SHA-256` | Compare the path and SHA-256 with the assignment. If they match, stop and tell your instructor. Never edit the hash to make it pass. |
 | `Incomplete local copy`, `Article file size differs` or `Article SHA-256 differs` | Move the affected folder from `data/week-11/` to a separate private location and run all cells again. |

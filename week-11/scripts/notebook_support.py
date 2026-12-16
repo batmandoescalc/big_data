@@ -183,12 +183,25 @@ def download_dataset(target, remote_root, destination, source_kind="file",
 def configured_dataset(repo_root, expected_sha256=None):
     """Use private saved settings or environment overrides; otherwise use a fixture."""
     repo_root = Path(repo_root)
+    fixture = repo_root / "week-11/tests/fixtures/toy"
+    # An explicit return to practice must work even with a broken settings file.
+    if os.environ.get("CSE4099_DATA_MODE") == "fixture":
+        return load_dataset(fixture)
+
     settings_path = repo_root / ".local/notebook-access.json"
     settings = {}
     if settings_path.exists():
         if settings_path.stat().st_size > 16384:
             raise ValueError("Private notebook settings file is too large")
-        settings = json.loads(settings_path.read_text(encoding="utf-8-sig"))
+        text = settings_path.read_text(encoding="utf-8-sig")
+        try:
+            settings = json.loads(text)
+        except json.JSONDecodeError as error:
+            hint = ("Replace curly quotes with straight double quotes."
+                    if any(quote in text for quote in "“”‘’")
+                    else "Check the commas, double quotes and braces.")
+            raise ValueError(f"Invalid JSON in .local/notebook-access.json near line "
+                             f"{error.lineno}. {hint} Then run all cells again.") from None
         allowed = {"DATA_MODE", "SSH_TARGET", "REMOTE_DATASET", "SOURCE_KIND",
                    "SSH_KEY", "EXPECTED_SHA256"}
         if (not isinstance(settings, dict) or not set(settings) <= allowed
@@ -200,10 +213,13 @@ def configured_dataset(repo_root, expected_sha256=None):
 
     mode = setting("DATA_MODE", "fixture")
     if mode == "fixture":
-        return load_dataset(repo_root / "week-11/tests/fixtures/toy")
+        return load_dataset(fixture)
     if mode != "vm":
         raise ValueError("CSE4099_DATA_MODE must be fixture or vm")
     target = setting("SSH_TARGET", "")
+    if target == "YOUR_SSH_ALIAS":
+        raise ValueError("Replace YOUR_SSH_ALIAS in your SSH_TARGET setting with the "
+                         "connection name you tested in Part 2, Step 1. Then run all cells again.")
     remote = setting("REMOTE_DATASET", "")
     kind = setting("SOURCE_KIND", "file")
     identity = setting("SSH_KEY")

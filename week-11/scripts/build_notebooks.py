@@ -80,6 +80,7 @@ CHECKS = '''checks = [
     (tokenize, ("A red DOG, 12 balls!",), ["a", "red", "dog", "balls"]),
     (tokenize, ("Don't visit Café 24!",), ["don", "t", "visit", "caf"]),
     (shingles, ("A red DOG!",), {("a", "red"), ("red", "dog")}),
+    (shingles, ("Don't visit Café 24!",), {("don", "t"), ("t", "visit"), ("visit", "caf")}),
     (shingles, ("A red DOG!", 3), {("a", "red", "dog")}),
     (shingles, ("red red red",), {("red", "red")}),
     (shingles, ("red",), set()),
