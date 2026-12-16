@@ -65,12 +65,21 @@ with matching SHA-256 checksums. HDFS reported HEALTHY, two live replicas per
 block, and zero missing, corrupt, or under-replicated blocks. The seven files
 occupy 5,412,626 logical bytes including original HTML and the manifest.
 
-After logging into the controller, enter the current Hadoop service-account
-shell with `sudo -u hadoop bash -l`. Then inspect the input:
+For an authorized rerun, copy the local snapshot to `data/apollo11/` in your
+controller checkout. From that root, use your student account and a new path
+inside your own HDFS home. Stop if the directory already exists or a check
+fails. The loop compares each file byte for byte.
 
 ```bash
-hdfs dfs -ls /datasets/apollo11/2026-09-11/text
-hdfs dfs -cat /datasets/apollo11/2026-09-11/text/air-to-ground.txt | head -n 20
+set -eo pipefail
+source /etc/profile.d/hadoop.sh
+snapshot="/user/$USER/week-02/apollo11-$(date -u +%Y%m%dT%H%M%SZ)"
+hdfs dfs -mkdir -p "/user/$USER/week-02"
+hdfs dfs -mkdir "$snapshot"
+hdfs dfs -put data/apollo11/{raw,text,manifest.json} "$snapshot"
+for file in data/apollo11/{raw/*,text/*,manifest.json}; do
+  hdfs dfs -cat "$snapshot/${file#data/apollo11/}" | cmp - "$file"
+done
 ```
 
 Our Python MapReduce word-count implementation has now run successfully on this

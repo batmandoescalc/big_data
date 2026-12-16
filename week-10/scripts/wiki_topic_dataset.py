@@ -15,6 +15,7 @@ import gzip
 import hashlib
 import html
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -434,10 +435,17 @@ def command_rebuild(args):
                       "wall_seconds": round(elapsed, 1), "match": True}))
 
 
+def request_rate(value):
+    rate = float(value)
+    if not math.isfinite(rate) or rate <= 0:
+        raise argparse.ArgumentTypeError("request rate must be positive and finite")
+    return rate
+
+
 def main(argv=None):
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--cache", default=str(REPO_ROOT / "data" / "week-10" / "cache"), help="response cache directory ('' disables)")
-    common.add_argument("--requests-per-minute", type=float, default=10,
+    common.add_argument("--requests-per-minute", type=request_rate, default=10,
                         help="request pace; Wikimedia allows 10/min without contact info in "
                              "WIKI_USER_AGENT and 200/min with it")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

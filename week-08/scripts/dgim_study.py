@@ -30,7 +30,7 @@ import random
 import statistics
 import time
 
-from dgim_reduced_error import DGIMReduced
+from dgim_reduced_error import DGIMReduced, week7_original_estimate
 
 
 def wikipedia_bits(path, threshold, max_lines=None):
@@ -57,6 +57,10 @@ def synthetic_bits(length, probability, seed):
 
 def query_lengths(window, count, seed):
     """Return sorted distinct k values: log-spaced plus seeded uniform ones."""
+    if not 1 <= count <= window:
+        raise ValueError("--k-values must be between 1 and --window")
+    if count == 1:
+        return [window]
     ks = {window, 1}
     half = count // 2
     for index in range(half):
@@ -65,26 +69,6 @@ def query_lengths(window, count, seed):
     while len(ks) < count:
         ks.add(rng.randint(1, window))
     return sorted(ks)
-
-
-def week7_original_estimate(buckets, now, last):
-    """Week 7 before the fix (commit 141deb1): kept only for comparison.
-
-    That version counted every bucket whose timestamp is inside the range in
-    full, then added half of the first bucket outside the range, whose bits
-    are all expired.  Week 7 now uses the book's rule (section 4.6.4: half of
-    the oldest in-range bucket), the same rule as DGIMReduced.  ``buckets``
-    is a newest-first list of (size, timestamp) pairs.
-    """
-    cutoff = now - last
-    total = 0.0
-    for size, timestamp in buckets:
-        if timestamp > cutoff:
-            total += size
-        else:
-            total += size / 2
-            break
-    return total
 
 
 def run_stream(name, bits, window, rs, query_times, ks, seed):
@@ -341,7 +325,10 @@ def main():
     args = parser.parse_args()
 
     rs = sorted({int(value) for value in args.rs.split(",")})
-    ks = query_lengths(args.window, args.k_values, args.seed)
+    try:
+        ks = query_lengths(args.window, args.k_values, args.seed)
+    except ValueError as error:
+        parser.error(str(error))
     streams = []
     source = None
     if args.pageviews:

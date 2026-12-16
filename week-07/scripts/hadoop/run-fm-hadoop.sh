@@ -12,6 +12,11 @@ input=$1
 output=$2
 registers=$3
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+files=("$script_dir/fm_mapper.py" "$script_dir/fm_reducer.py" "$script_dir/../streaming.py")
+for file in "${files[@]}"; do
+  [[ -f "$file" && -r "$file" ]] || { echo "Missing or unreadable: $file" >&2; exit 2; }
+done
+[[ "$registers" =~ ^[1-9][0-9]*$ ]] || { echo "Expected a positive register count" >&2; exit 2; }
 staging_args=()
 
 # Student HDFS homes keep YARN staging private when the shared staging root is
@@ -33,7 +38,7 @@ fi
 hadoop jar "$HADOOP_HOME/share/hadoop/tools/lib/hadoop-streaming"*.jar \
   "${staging_args[@]}" \
   -D mapreduce.job.reduces=1 \
-  -files "$script_dir/fm_mapper.py,$script_dir/fm_reducer.py,$script_dir/../streaming.py" \
+  -files "$(IFS=,; echo "${files[*]}")" \
   -mapper "python3 fm_mapper.py $registers" \
   -reducer "python3 fm_reducer.py" \
   -input "$input" \

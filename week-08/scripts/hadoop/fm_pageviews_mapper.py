@@ -6,7 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 import sys
 
-# Hadoop Streaming ships pageviews.py and streaming.py into the task's working
+# Hadoop Streaming ships pageviews.py and dgim_reduced_error.py into the task's working
 # directory.  Keep that first, then the source tree for local tests.
 sys.path.insert(0, ".")
 sys.path.insert(1, str(Path(__file__).resolve().parents[1]))

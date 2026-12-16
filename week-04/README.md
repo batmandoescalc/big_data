@@ -163,7 +163,8 @@ Before submitting, we ran `yarn node -list` (3 nodes running) and
 `hdfs dfsadmin -report` (no missing, corrupt, or under-replicated blocks).
 
 **Result.** Hadoop produced 8,842 deduplicated pairs from 15,407 raw bucket
-pairs. The sorted list is byte-for-byte identical to the local LSH candidates.
+pairs. The sorted first two columns match the local candidates byte for byte.
+The third column counts bands that agreed.
 
 **Two failures, kept on record.**
 
@@ -227,9 +228,12 @@ overhead, as in Week 3. They do not show how either approach scales.
 
 ## Reproduction
 
-From the repository root:
+From the repository root, skip the download if the Week 2 snapshot exists.
+Only PNG generation requires matplotlib. Without it, the plot command prints
+the table and exits with an error.
 
 ```bash
+python3 week-02/scripts/fetch_apollo11.py --output data/apollo11
 python3 week-04/scripts/find_similar.py --output-dir data/week-04/local-run
 python3 week-04/scripts/plot_scurve.py data/week-04/local-run/report.json \
   --output week-04/docs/s-curve.png
@@ -237,9 +241,22 @@ python3 week-04/scripts/lsh.py -b 25 -r 4
 python3 -m unittest discover -s week-04/tests -v
 ```
 
-On the controller as the `hadoop` account, with `lsh.py` copied next to the
-Hadoop scripts:
+For an authorized rerun, copy `signatures.tsv` and `candidates-local.tsv` to
+the same relative paths in a controller checkout containing `week-04/` and
+`common/`. Use your own account. Confirm healthy HDFS, three live DataNodes
+and three running NodeManagers first. Run from the repository root.
 
 ```bash
-bash run-hadoop.sh /hdfs/path/signatures.tsv /results/apollo11/NEW-RUN 25 4
+set -eo pipefail
+source /etc/profile.d/hadoop.sh
+local_dir=data/week-04/local-run
+run="/user/$USER/week-04/$(date -u +%Y%m%dT%H%M%SZ)"
+hdfs dfs -mkdir -p "/user/$USER/week-04"
+hdfs dfs -mkdir "$run"
+hdfs dfs -put "$local_dir/signatures.tsv" "$run"
+bash week-04/scripts/hadoop/run-hadoop.sh "$run/signatures.tsv" "$run" 25 4
+hdfs dfs -cat "$run/deduped-pairs/part-*" | cut -f1,2 | LC_ALL=C sort | cmp - "$local_dir/candidates-local.tsv"
 ```
+
+A silent `cmp` with exit status zero confirms every pair matched, including
+multiplicity. Timing records go to `week-04/runtime/<run-name>/`.

@@ -12,12 +12,14 @@ import sys
 import time
 
 from event_generator import generate_events
+from run_experiment import percent_error
 from streaming import AMSSecondMoment, BloomFilter, DGIM, FlajoletMartin
 
 
-def percent_error(estimate, exact):
-    """Return percentage error, with two zero values considered an exact match."""
-    return 0.0 if exact == 0 else abs(estimate - exact) * 100 / exact
+def median_error(group, sketch):
+    errors = [run["sketches"][sketch]["percent_error"] for run in group]
+    defined = [error for error in errors if error is not None]
+    return statistics.median(defined) if defined else None
 
 
 def exact_set_bytes(values):
@@ -94,12 +96,9 @@ def summarize(runs):
             "bloom_bytes": group[0]["sketches"]["bloom"]["logical_memory_bytes"],
             "fm_bytes": group[0]["sketches"]["fm"]["logical_memory_bytes"],
             "ams_bytes": group[0]["sketches"]["ams"]["logical_memory_bytes"],
-            "median_fm_error_percent": statistics.median(
-                run["sketches"]["fm"]["percent_error"] for run in group),
-            "median_ams_error_percent": statistics.median(
-                run["sketches"]["ams"]["percent_error"] for run in group),
-            "median_dgim_error_percent": statistics.median(
-                run["sketches"]["dgim"]["percent_error"] for run in group),
+            "median_fm_error_percent": median_error(group, "fm"),
+            "median_ams_error_percent": median_error(group, "ams"),
+            "median_dgim_error_percent": median_error(group, "dgim"),
         })
     return summary
 

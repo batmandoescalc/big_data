@@ -56,23 +56,24 @@ not use the cluster.
 
 ## Run on Hadoop
 
-Copy the three files in `week-02/scripts/wordcount/` into one directory on the
-controller, then run as the `hadoop` service account:
+Use your own authorized controller account. From the checkout root, confirm
+healthy HDFS, three live DataNodes and three running NodeManagers. Use the
+[upload and readback instructions](datasets/apollo11.md#hdfs-layout) to set
+`snapshot` to a verified copy of your local data. The optional second launcher
+argument defaults to `/datasets/apollo11/2026-09-11/text` for historical runs.
 
 ```bash
-bash run-hadoop.sh /results/apollo11/wordcount-UNIQUE-RUN-NAME
-```
-
-Choose a new output path each time. Existing output is refused. The input is
-always `/datasets/apollo11/2026-09-11/text`, so originals and metadata are
-excluded. Python 3 must be installed on each worker.
-
-After success, read the output from the controller:
-
-```bash
+set -eo pipefail
 source /etc/profile.d/hadoop.sh
-hdfs dfs -cat '/results/apollo11/wordcount-UNIQUE-RUN-NAME/part-*'
+output="/user/$USER/week-02/wordcount-$(date -u +%Y%m%dT%H%M%SZ)"
+time bash week-02/scripts/wordcount/run-hadoop.sh "$output" "$snapshot/text"
+cat data/apollo11/text/*.txt | python3 week-02/scripts/wordcount/reference.py > data/week-02-reference.tsv
+hdfs dfs -cat "$output/part-*" | cmp - data/week-02-reference.tsv
 ```
+
+The [reference counter](../scripts/wordcount/reference.py) scans individual
+characters. A silent `cmp` and exit status zero confirm identical sorted totals.
+Record the `real` time for the launcher separately from upload and comparison.
 
 This 2.2 MB dataset demonstrates MapReduce execution. It does not measure
 large-scale performance; job startup can take longer than counting the text.
@@ -108,6 +109,3 @@ Local output and verification summary:
 The run manifest records the SHA-256 hashes of the submitted programs.
 The counts file SHA-256 is
 `e2320508df9dd7ff1293765105112c246975aec29417828c0ea77518a2332ed9`.
-
-Five new tests cover known totals, word rules, empty input, adding partial
-counts, and rejecting invalid counts. All 20 repository tests passed.

@@ -3,7 +3,7 @@
 
 Usage:
     python3 week-08/scripts/run_pageviews.py --input-dir data/week-08/pageviews \\
-        --hours 00-23 --output data/week-08/results/full-day.json
+        --hours 00-23 --output data/week-08/results/desktop-full-day.json
 
 The last selected hour is the Bloom probe hour; earlier hours build the
 filter.  Exact answers use temporary partition files (about 16 bytes per
@@ -13,7 +13,7 @@ On a machine without that much disk (the class head node), run only the
 sketches and take the exact answers from an earlier full run on the same
 files.  The sketch seeds are fixed, so the estimates match number for number:
     python3 week-08/scripts/run_pageviews.py --input-dir DIR --hours 00-23 \
-        --skip-exact --exact-from full-day.json --output cluster-day.json
+        --skip-exact --exact-from desktop-full-day.json --output cluster-full-day.json
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ import tempfile
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from download_pageviews import parse_hours  # noqa: E402
+from download_pageviews import parse_hours, sha256_of  # noqa: E402
 from pageviews import fill_exact_from, find_files, run  # noqa: E402
 
 
@@ -62,9 +62,32 @@ def main(argv=None) -> int:
     if args.exact_from is not None and not args.skip_exact:
         parser.error("--exact-from needs --skip-exact")
     reference = None
-    if args.exact_from is not None:
-        reference = json.loads(args.exact_from.read_text(encoding="utf-8"))
-    files = find_files(args.input_dir, set(parse_hours(args.hours)))
+    try:
+        files = find_files(args.input_dir, set(parse_hours(args.hours)))
+        if args.exact_from is not None:
+            reference = json.loads(args.exact_from.read_text(encoding="utf-8"))
+            dataset = reference["dataset"]
+            if (dataset["files"] != [path.name for _, path in files]
+                    or dataset["hours"] != [hour for hour, _ in files]):
+                raise ValueError("reference run has different dataset files or hours, refusing")
+            if "sha256" not in dataset:
+                raise ValueError("reference lacks SHA-256 hashes, regenerate the full report")
+            bloom = reference["algorithms"]["bloom"]
+            if (bloom["sized_for_keys"] != (args.bloom_capacity if len(files) > 1 else 0)
+                    or bloom["target_false_positive_rate"] != args.bloom_fp):
+                raise ValueError("reference run has different Bloom settings, refusing")
+            dgim = reference["algorithms"]["dgim"]
+            if (dgim["window_lines"] != args.dgim_window
+                    or dgim["hot_threshold_views"] != args.hot_threshold):
+                raise ValueError("reference run has different DGIM settings, refusing")
+            if reference["algorithms"]["fm"]["exact"] is None:
+                raise ValueError("reference run has no exact answers")
+        hashes = {path.name: sha256_of(path) for _, path in files}
+        if reference is not None and hashes != reference["dataset"]["sha256"]:
+            raise ValueError("reference run has different dataset hashes, refusing")
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
     started = time.perf_counter()
     work_dir = None
     if args.work_dir is not None and not args.skip_exact:
@@ -81,10 +104,11 @@ def main(argv=None) -> int:
     finally:
         if work_dir is not None:
             shutil.rmtree(work_dir, ignore_errors=True)
+    result["dataset"]["sha256"] = hashes
     if reference is not None:
         try:
             fill_exact_from(result, reference)
-        except ValueError as error:
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
             print(f"error: {error}", file=sys.stderr)
             return 2
         result["exact_from_file"] = str(args.exact_from)

@@ -12,6 +12,10 @@
 # copies into a side folder, checks the copy, then publishes with one rename,
 # so a reader sees both files or neither.
 set -euo pipefail
+if [ "$#" -ne 4 ]; then
+  echo "Usage: $0 HDFS_SOURCE DATASET_ID ARTICLES_SHA256 ARTICLES_BYTES" >&2
+  exit 2
+fi
 REL="$1"; ID="$2"; WANT="$3"; BYTES="$4"
 sudo -n -u hadoop bash -l -s -- "$(whoami)" "$REL" "$ID" "$WANT" "$BYTES" <<'EOF'
 set -euo pipefail
@@ -60,7 +64,7 @@ echo "manifest names $ID and the same fingerprint"
 step "stage"
 hdfs dfs -mkdir -p "$PARENT"
 hdfs dfs -mkdir "$STAGE"
-trap 'echo "LEFTOVER: $STAGE was not published. Do not delete it without asking."' ERR
+trap 'echo "LEFTOVER: $STAGE was not published. Do not delete it without asking." >&2' EXIT
 hdfs dfs -cp "$SRC/articles.jsonl" "$SRC/manifest.json" "$STAGE/"
 got=$(hdfs dfs -cat "$STAGE/articles.jsonl" | sha256sum | cut -d' ' -f1)
 [ "$got" = "$WANT" ] || { echo "STAGED HASH MISMATCH $got"; exit 1; }
@@ -72,7 +76,7 @@ echo "staged copy matches: sha256 $got, $BYTES bytes"
 step "publish with one rename"
 if hdfs dfs -test -e "$B"; then echo "REFUSE: $B appeared"; exit 1; fi
 hdfs dfs -mv "$STAGE" "$B"
-trap - ERR
+trap - EXIT
 
 step "proof"
 hdfs dfs -stat "%F %A %u:%g r=%r %b %n" "$PARENT" "$B" "$B/articles.jsonl" "$B/manifest.json"

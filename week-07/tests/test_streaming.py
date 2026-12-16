@@ -1,6 +1,10 @@
 """Streaming sketches stay bounded and give defensible estimates on known streams."""
 
 from pathlib import Path
+import os
+import shutil
+import tempfile
+import math
 import sys
 import json
 import subprocess
@@ -10,6 +14,8 @@ import unittest
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
+from fm_bias import trial
+from run_experiment import run
 from event_generator import generate_events  # noqa: E402
 from streaming import (  # noqa: E402
     AMSSecondMoment, BloomFilter, DGIM, FlajoletMartin, exact_recent_ones,
@@ -28,6 +34,13 @@ class BloomTests(unittest.TestCase):
             filter_.add(value)
         self.assertTrue(all(value in filter_ for value in values))
         self.assertEqual(filter_.memory_bytes, 32)
+
+    def test_absent_probes_approximate_expected_false_positive_rate(self):
+        bloom = BloomFilter(2048, 4)
+        for user in range(400):
+            bloom.add(user)
+        measured = sum(key in bloom for key in range(400, 10400)) / 10000
+        self.assertAlmostEqual(measured, (1 - math.exp(-4 * 400 / 2048)) ** 4, delta=0.015)
 
     def test_invalid_shape_is_rejected(self):
         with self.assertRaises(ValueError):
@@ -51,6 +64,12 @@ class FlajoletMartinTests(unittest.TestCase):
         self.assertEqual(whole.registers, left.merge(right).registers)
         self.assertGreater(whole.estimate(), 20)
         self.assertLess(whole.estimate(), 200)
+
+    def test_documented_signed_error_across_twenty_key_sets(self):
+        errors = [trial(seed) for seed in range(20)]
+        self.assertAlmostEqual(sum(errors) / len(errors), -5.33, places=2)
+        self.assertAlmostEqual(min(errors), -18.39, places=2)
+        self.assertAlmostEqual(max(errors), 11.87, places=2)
 
     def test_incompatible_merges_fail(self):
         with self.assertRaises(ValueError):
@@ -130,19 +149,59 @@ class HadoopFMTests(unittest.TestCase):
                                  capture_output=True, check=True)
         self.assertEqual(reducer.stdout, "0\t5\n1\t3\n")
 
-    def test_hadoop_launcher_refuses_existing_output(self):
-        launcher = (self.HADOOP / "run-fm-hadoop.sh").read_text(encoding="utf-8")
-        self.assertIn("Refusing to overwrite existing HDFS output", launcher)
-        self.assertIn("yarn.app.mapreduce.am.staging-dir", launcher)
-        self.assertIn("HDFS_STAGING_DIR must be an absolute HDFS path", launcher)
+    def test_missing_user_rejects_partition_without_partial_output(self):
+        result = subprocess.run([sys.executable, str(self.HADOOP / "fm_mapper.py")],
+                                input='{"user_id":"a"}\n{}\n', text=True, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("partition line 2", result.stderr)
+        self.assertEqual(result.stdout, "")
+
+    def test_launcher_checks_dependencies_and_ships_a_working_task(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            scripts = shutil.copytree(self.HADOOP, root / "hadoop-scripts")
+            for name, body in (("hdfs", 'test "$*" = "dfs -test -e existing"'),
+                               ("hadoop", 'printf "%s\\n" "$@" > args')):
+                stub = root / name
+                stub.write_text("#!/bin/sh\n" + body + "\n")
+                stub.chmod(0o755)
+            env = dict(os.environ, PATH=folder + os.pathsep + os.environ["PATH"],
+                       HADOOP_HOME=folder, HDFS_STAGING_DIR="/user/test/.staging")
+
+            def launch(output):
+                return subprocess.run(["bash", str(scripts / "run-fm-hadoop.sh"), "input", output, "4"],
+                                      cwd=root, env=env, capture_output=True, text=True)
+
+            self.assertEqual(launch("new").returncode, 2)
+            shutil.copy(SCRIPTS / "streaming.py", root)
+            self.assertEqual(launch("existing").returncode, 1)
+            self.assertFalse((root / "args").exists())
+            self.assertEqual(launch("new").returncode, 0)
+            args = (root / "args").read_text().splitlines()
+            self.assertIn("yarn.app.mapreduce.am.staging-dir=/user/test/.staging", args)
+            task = root / "task"
+            task.mkdir()
+            for path in args[args.index("-files") + 1].split(","):
+                shutil.copy(path, task)
+            payload = '{"user_id":"a"}\n'
+            for option in ("-mapper", "-reducer"):
+                command = args[args.index(option) + 1].split()
+                payload = subprocess.run(command, input=payload, cwd=task, text=True,
+                                         capture_output=True, check=True, env=dict(env, PYTHONPATH="")).stdout
+            self.assertEqual(len(payload.splitlines()), 4)
 
 
 class RepeatedBenchmarkTests(unittest.TestCase):
     """Repeated stream summaries retain fixed sketches while exact state grows."""
 
+    def test_empty_stream_has_undefined_percentage_error(self):
+        self.assertIsNone(run([], 16, 8, 4, 64, 2)["results"]["flajolet_martin"]["percent_error"])
+        self.assertIsNone(summarize([run_once(0, 1)])[0]["median_fm_error_percent"])
+
     def test_summary_has_one_row_per_size_and_fixed_fm_memory(self):
-        summary = summarize([run_once(100, 1, users=50), run_once(200, 2, users=50)])
+        summary = summarize([run_once(100, 1, users=50), run_once(200, 2, users=200)])
         self.assertEqual([row["events"] for row in summary], [100, 200])
+        self.assertLess(summary[0]["median_exact_set_bytes"], summary[1]["median_exact_set_bytes"])
         self.assertEqual([row["fm_bytes"] for row in summary], [128, 128])
 
 

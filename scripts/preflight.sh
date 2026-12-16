@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# preflight.sh - read-only inspection of one Hadoop VM.
-# Answers the README's open questions without changing anything.
+# Inspect one VM before planning any cluster work. This script makes no changes.
 # Usage: HADOOP_HOSTS="host0 host1 host2 host3" ssh <host> 'HADOOP_HOSTS="..." bash -s' < scripts/preflight.sh
 # HADOOP_HOSTS is optional. It lists the cluster FQDNs to test DNS for and is
-# kept out of this file on purpose (see README: no internal server details).
+# kept out of this file on purpose.
 set -u
 
 section() { printf '\n=== %s ===\n' "$*"; }

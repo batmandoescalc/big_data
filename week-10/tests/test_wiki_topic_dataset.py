@@ -125,7 +125,7 @@ class SizeControlTest(unittest.TestCase):
 
 
 class ContractAndRebuildTest(unittest.TestCase):
-    """build writes the #31 contract; rebuild from the manifest alone is byte-identical."""
+    """build writes the six-field article format; rebuild from the manifest alone is byte-identical."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())

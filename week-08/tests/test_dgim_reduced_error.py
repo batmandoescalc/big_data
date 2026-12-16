@@ -171,6 +171,13 @@ class ErrorBoundTests(unittest.TestCase):
 class StudyTests(unittest.TestCase):
     """The study script reads pageviews lines, scores queries and draws the chart."""
 
+    def test_query_count_must_fit_the_window(self):
+        for count in (0, 60):
+            with self.assertRaisesRegex(ValueError, "k-values"):
+                dgim_study.query_lengths(32, count, 1)
+        self.assertEqual(dgim_study.query_lengths(32, 1, 1), [32])
+        self.assertEqual(dgim_study.query_lengths(4, 4, 1), [1, 2, 3, 4])
+
     def test_hot_lines_become_ones(self):
         lines = ["en Main_Page 5000 0", "en Rare_page 3 0", "de Seite 100 0",
                  "broken line", "fr Page 99 0"]

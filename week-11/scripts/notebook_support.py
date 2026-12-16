@@ -54,8 +54,8 @@ def load_dataset(directory, max_bytes=MAX_DATA_BYTES, expected_sha256=None):
     if hashlib.sha256(raw).hexdigest() != digest:
         raise ValueError("Article SHA-256 differs from the manifest")
     articles, seen = [], set()
-    for line_number, line in enumerate(raw.decode("utf-8").splitlines(), 1):
-        record = json.loads(line)
+    for line_number, line in enumerate(raw.splitlines(), 1):
+        record = json.loads(line.decode("utf-8"))
         if not isinstance(record, dict) or not FIELDS <= record.keys():
             raise ValueError("Missing article fields at line {}".format(line_number))
         if (type(record["article_id"]) is not int or record["article_id"] < 1

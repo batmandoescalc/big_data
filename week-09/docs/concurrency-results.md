@@ -1,9 +1,8 @@
 # November 11: two-account Hadoop results
 
 Two students submitted the same small Flajolet-Martin job from separate
-accounts at an agreed start time. Account A is the pull request author;
-account B is the other student. Data:
-[joint-session-summary.json](../results/joint-session-summary.json).
+accounts at an agreed start time. The [recorded results](../results/joint-session-summary.json)
+use A and B to distinguish the two accounts.
 
 | Jobs per account | Reached YARN | Succeeded | Cancelled |
 | ---: | ---: | ---: | ---: |
@@ -77,8 +76,8 @@ Every submitted job has a job client, a JVM that runs on the controller and
 waits for the job. YARN does not count that memory.
 
 - Each job client used about 209 MB (15 clients: 3,137 MB).
-- Controller available memory fell from about 3.4 GB to about 0.35 GB in
-  about 45 seconds.
+- Controller available memory fell from 5,534 MB at 15:51:01 through
+  3,454 MB at 15:51:18 to 351 MB at 15:52:04 (63 seconds).
 - Swap went into use (260 MB at the lowest point) and the load average
   reached about 30.
 - The three workers stayed healthy.

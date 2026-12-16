@@ -1,9 +1,6 @@
 # Week 10: Topic Sample Results and Size Estimates
 
-This note answers issue #30 box 3: "Produce a small topic-controlled sample
-and document API/dump limits, topic coverage, and achievable dataset sizes."
-Every number below was measured on 2026-12-02 from a laptop, unless it is
-labelled an estimate. Estimates say what they were extrapolated from.
+The two samples were measured on December 2, 2026. The larger sizes are estimates.
 
 ## How the samples were built
 
@@ -100,25 +97,14 @@ for English Wikipedia and measure different things.
 | Current pages, raw XML, bzip2 compressed | 24.96 GiB | The September 2026 `pages-articles-multistream` dump that Week 5 downloaded, 71 files |
 | Every past edit, raw XML, uncompressed | about 31 TB | [Wikimedia, June 2025](https://meta.wikimedia.org/wiki/Data_dumps/Dumps_sizes_and_growth), read 2026-12-09 |
 
-Our datasets hold cleaned text of current articles, so the first row is the
-one to compare them with.
+The [Wikimedia export guide](https://wikitech.wikimedia.org/wiki/MediaWiki_Content_File_Exports)
+describes the difference between current and historical exports.
 
-## Is about 100 one-GiB student datasets realistic?
+## Can 100 students each get 1 GiB?
 
-Not shown, and not ruled out. We did not build a 1 GiB topic. 100 GiB is
-about five times the 20.3 GB of cleaned current text, so 100 topics of 1 GiB
-each would have to share articles. One 1 GiB topic is about 5% of that text,
-which means a very broad seed (for example all of science) walked deep enough
-that it drifts.
-
-What the measurements support:
-
-- Per-student datasets of roughly 1.5 - 20 MB on distinct, focused topics.
-  Both samples landed at 14.6 and 18.5 MB within the depth limits we set. Whether every
-  article is on topic was not checked.
-- Larger sets by giving several students the same broad topic, or by
-  building one large shared dataset from the XML dump and the
-  `categorylinks` tables (see acquisition-options.md) instead of the API.
-
-These are recommendations from the measurements above, for the joint pilot
-decision in #30.
+The two builds measured 14.6 and 18.5 MB. Neither tested a 1 GiB topic.
+A single 2023 snapshot cannot set a ceiling for a different text converter,
+date or JSONL format. Overlapping topics can also count the same article
+many times. Wider category trees may drift off topic, and we did not review
+every article for relevance. For a larger class, consider reusing datasets
+or [selecting from a bulk dump](acquisition-options.md).

@@ -53,7 +53,7 @@ class BloomFilter:
 class FlajoletMartin:
     """Multi-register distinct-count sketch using trailing-zero hash observations."""
 
-    # E[2**R] correction for the classic one-register FM statistic.
+    # Historical FM constant. It does not remove bias from this harmonic mean.
     PHI = 0.77351
 
     def __init__(self, registers: int = 64):
@@ -76,7 +76,7 @@ class FlajoletMartin:
                 self.registers[seed] = observed
 
     def estimate(self) -> float:
-        """Return a harmonic aggregate of independently corrected FM estimates.
+        """Return a harmonic aggregate of scaled FM estimates.
 
         A simple arithmetic mean lets a rare long run of zero hash bits
         dominate the answer.  The harmonic aggregate retains the classic FM

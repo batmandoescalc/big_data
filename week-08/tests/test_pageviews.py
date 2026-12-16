@@ -14,8 +14,7 @@ sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "week-07" / "scripts"))
 
 from download_pageviews import file_name, file_url, parse_hours  # noqa: E402
-from dgim_reduced_error import DGIMReduced  # noqa: E402
-from dgim_study import week7_original_estimate  # noqa: E402
+from dgim_reduced_error import DGIMReduced, week7_original_estimate  # noqa: E402
 from pageviews import (HashedBloom, HashedFM, WeightedAMS, fill_exact_from,  # noqa: E402
                        find_files, key_hash, parse_line, run)
 from streaming import DGIM, AMSSecondMoment, exact_second_moment  # noqa: E402
@@ -53,6 +52,8 @@ class DownloadHelperTests(unittest.TestCase):
         self.assertEqual(parse_hours("0,5,7-8"), [0, 5, 7, 8])
         with self.assertRaises(ValueError):
             parse_hours("22-24")
+        with self.assertRaises(ValueError):
+            parse_hours("0,23-21")
         self.assertEqual(file_name("20261027", 5), "pageviews-20261027-050000.gz")
         self.assertEqual(file_url("20261027", 23),
                          "https://dumps.wikimedia.org/other/pageviews/2026/2026-10/"
@@ -143,6 +144,12 @@ class WeightedAMSTests(unittest.TestCase):
             self.assertEqual(ams.keys[index], key)
             self.assertEqual(ams.counts[index], stream[chosen - 1:].count(key))
 
+    def test_uniform_positions_in_one_weighted_line(self):
+        ams = WeightedAMS(variables=10000, seed=12, groups=8)
+        ams.add("page", 10)
+        for suffix_length in range(1, 11):
+            self.assertAlmostEqual(ams.counts.count(suffix_length), 1000, delta=130)
+
     def test_average_is_close_to_exact_like_week_seven(self):
         lines = [(f"k{i % 50}", 1 + i % 7) for i in range(400)]
         stream = [key for key, count in lines for _ in range(count)]
@@ -206,7 +213,7 @@ class ToyDayTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_exact_answers_and_estimates(self):
-        result = run(find_files(self.folder, set(range(24))), bloom_capacity=1000,
+        result = run(find_files(self.folder, set(TOY_DAY)), bloom_capacity=1000,
                      hot_threshold=3, dgim_window=9, dgim_queries=(2, 9))
         data, algos = result["dataset"], result["algorithms"]
         self.assertEqual((data["lines"], data["views"], data["skipped_lines"]), (9, 119, 1))
@@ -219,6 +226,7 @@ class ToyDayTests(unittest.TestCase):
         self.assertEqual(algos["bloom"]["false_negatives"], 0)
         self.assertEqual(algos["bloom"]["keys_inserted"], 4)
         self.assertEqual(algos["dgim"]["exact"], 4)
+        self.assertIsNone(algos["dgim"]["exact_memory_bytes"])
         self.assertEqual(algos["dgim"]["estimate"], 3.0)
         self.assertEqual(algos["dgim"]["queries"][0]["exact"], 2)
         self.assertEqual(algos["dgim"]["queries"][1]["week07_before_fix_estimate"], 4)
@@ -229,7 +237,7 @@ class ToyDayTests(unittest.TestCase):
 
     def test_inline_loops_match_the_sketch_classes(self):
         # A tiny filter forces collisions so the inline probe code is exercised.
-        result = run(find_files(self.folder, set(range(24))), bloom_capacity=2,
+        result = run(find_files(self.folder, set(TOY_DAY)), bloom_capacity=2,
                      bloom_fp=0.5)
         bloom = HashedBloom.for_capacity(2, 0.5)
         fm = HashedFM(12)
@@ -259,7 +267,7 @@ class SkipExactTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_skip_exact_keeps_estimates_and_nulls_exacts(self):
-        files = find_files(self.folder, set(range(24)))
+        files = find_files(self.folder, set(TOY_DAY))
         settings = dict(bloom_capacity=2, bloom_fp=0.5, hot_threshold=3, dgim_window=9,
                         dgim_queries=(2, 9))
         full = run(files, **settings)
@@ -278,8 +286,20 @@ class SkipExactTests(unittest.TestCase):
         self.assertTrue(filled["estimates_match_reference"])
         self.assertEqual(filled["algorithms"], full["algorithms"])
 
+    def test_rejects_reordered_reference_before_copying_answers(self):
+        files = find_files(self.folder, set(TOY_DAY))
+        for kind in ("queries", "checkpoints_end_of_each_hour"):
+            with self.subTest(kind=kind):
+                settings = dict(dgim_window=9, dgim_queries=(2, 9), hot_threshold=3)
+                full = run(files, **settings)
+                light = run(files, skip_exact=True, **settings)
+                full["algorithms"]["dgim"][kind].reverse()
+                with self.assertRaisesRegex(ValueError, "DGIM"):
+                    fill_exact_from(light, full)
+                self.assertIsNone(light["algorithms"]["fm"]["exact"])
+
     def test_exact_from_refuses_a_different_dataset(self):
-        full = run(find_files(self.folder, set(range(24))))
+        full = run(find_files(self.folder, set(TOY_DAY)))
         light = run(find_files(self.folder, {1, 2}), skip_exact=True)
         with self.assertRaises(ValueError):
             fill_exact_from(light, full)
@@ -307,6 +327,37 @@ class SkipExactTests(unittest.TestCase):
         self.assertEqual(refused.returncode, 2)
         self.assertIn("refusing", refused.stderr)
         self.assertFalse(Path(str(output) + ".x").exists())
+
+        self.assertNotIn("hour 01:", refused.stderr)
+        for option, message in [("--hot-threshold", "DGIM"), ("--bloom-capacity", "Bloom")]:
+            refused = subprocess.run([sys.executable, script, *common, "--skip-exact", "--exact-from",
+                                      str(reference), "--output", str(output) + ".x", option, "20"],
+                                     capture_output=True, text=True)
+            self.assertEqual(refused.returncode, 2)
+            self.assertIn(f"different {message} settings", refused.stderr)
+            self.assertNotIn("hour 00:", refused.stderr)
+        # A gzip header change preserves file size and every uncompressed line.
+        path = self.folder / full["dataset"]["files"][0]
+        changed = bytearray(path.read_bytes())
+        changed[4] ^= 1
+        path.write_bytes(changed)
+        refused = subprocess.run([sys.executable, script, *common, "--skip-exact", "--exact-from",
+                                  str(reference), "--output", str(output) + ".x"],
+                                 capture_output=True, text=True)
+        self.assertEqual(refused.returncode, 2)
+        self.assertIn("different dataset hashes", refused.stderr)
+        self.assertNotIn("hour 00:", refused.stderr)
+
+    def test_missing_requested_hours_stop_both_commands(self):
+        output = self.folder / "out.json"
+        for script in ("run_pageviews.py", "time_algorithms.py"):
+            result = subprocess.run([sys.executable, str(SCRIPTS / script),
+                                     "--input-dir", str(self.folder), "--hours", "00-04",
+                                     "--output", str(output)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("missing hours 03, 04", result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+            self.assertFalse(output.exists())
 
     def test_command_line_single_hour(self):
         output = Path(self.tmp.name) / "out.json"
@@ -336,7 +387,7 @@ class PerAlgorithmTimingTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_alone_passes_match_hand_answers_and_the_combined_run(self):
-        files = find_files(self.folder, set(range(24)))
+        files = find_files(self.folder, set(TOY_DAY))
         report = measure(files, self.work, threshold=3, window=9)
         algos = report["algorithms"]
         self.assertEqual((report["dataset"]["lines"], report["dataset"]["views"]), (9, 119))
@@ -355,7 +406,7 @@ class PerAlgorithmTimingTests(unittest.TestCase):
         output = Path(self.tmp.name) / "timing.json"
         script = [sys.executable, str(SCRIPTS / "time_algorithms.py"),
                   "--input-dir", str(self.folder), "--work-dir", str(self.work)]
-        subprocess.run([*script, "--output", str(output)], check=True, capture_output=True)
+        subprocess.run([*script, "--hours", "00-02", "--output", str(output)], check=True, capture_output=True)
         report = json.loads(output.read_text())
         self.assertEqual(report["algorithms"]["fm"]["exact_answer"], 6)
         self.assertEqual(set(report["baseline_read_parse_hash"]), {"first", "last"})

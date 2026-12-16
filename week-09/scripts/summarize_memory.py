@@ -12,7 +12,7 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     raw = json.loads((args.study / 'study.json').read_text())
-    summary = dict(python='3.9.25', platform='Linux, cgroup v2',
+    summary = dict(platform='Linux, cgroup v2',
                    key_bytes=32, input='unique ASCII hexadecimal keys, generated and discarded',
                    units='MiB = 2^20 bytes; GB = 10^9 bytes', cases=[])
     ratios = []
@@ -21,6 +21,8 @@ def main():
         text = (args.study / f'{index}-{case["mode"]}-{case["cap_mib"]}.log').read_text()
         records = [json.loads(line) for line in text.splitlines() if line.startswith('{')]
         last = records[-1]
+        if summary.setdefault('python', last['python']) != last['python']:
+            raise ValueError('inconsistent Python versions across probes')
         oom = 'Result=oom-kill' in case['service_properties']
         row = dict(mode=case['mode'], cap_mib=case['cap_mib'],
                    outcome='cgroup-oom-kill' if oom else last['kind'],
@@ -29,7 +31,11 @@ def main():
                    last_logged_cgroup_peak_mib=last['memory_peak_bytes'] / 1024**2,
                    elapsed_to_last_log_seconds=last['elapsed_seconds'])
         if oom:
-            row['next_checkpoint_records'] = last['records'] + 25_000
+            # Legacy logs have no explicit interval. The first recorded
+            # checkpoint follows the start at zero.
+            interval = last.get('checkpoint') or next(
+                r['records'] for r in records if r['kind'] == 'checkpoint')
+            row['next_checkpoint_records'] = last['records'] + interval
             row['input_payload_gb_at_last_checkpoint'] = last['input_payload_bytes'] / 1e9
             row['cgroup_peak_mib_at_failure'] = case['cap_mib']
             ratios.append(case['cap_mib'] * 1024**2 / last['records'])

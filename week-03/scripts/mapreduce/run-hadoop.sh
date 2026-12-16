@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run on the controller as hadoop. Never overwrites HDFS input or output.
+# Run on the controller with your authorized account. Never overwrites HDFS input or output.
 set -euo pipefail
 
 if [[ $# -ne 5 ]]; then
@@ -60,6 +60,7 @@ python3 "$week_dir/scripts/run_timed.py" \
   --output-rows "$matched_rows" -- \
   hadoop jar "${jars[0]}" \
     -D mapreduce.framework.name=yarn \
+    -D yarn.app.mapreduce.am.staging-dir="/user/$USER/.staging" \
     -D mapreduce.job.name=apollo11-speaker-natural-join \
     -D mapreduce.job.reduces=1 \
     -files "$script_dir/join_mapper.py,$script_dir/join_reducer.py" \
@@ -81,6 +82,7 @@ python3 "$week_dir/scripts/run_timed.py" \
   --output-rows "$aggregate_rows" -- \
   hadoop jar "${jars[0]}" \
     -D mapreduce.framework.name=yarn \
+    -D yarn.app.mapreduce.am.staging-dir="/user/$USER/.staging" \
     -D mapreduce.job.name=apollo11-speaker-grouping-aggregation \
     -D mapreduce.job.reduces=1 \
     -files "$script_dir/aggregate_mapper.py,$script_dir/aggregate_reducer.py" \
@@ -93,8 +95,14 @@ python3 "$week_dir/scripts/run_timed.py" \
 hdfs dfs -test -e "$aggregated/_SUCCESS"
 actual_joined=$(hdfs dfs -cat "$joined/part-*" | wc -l)
 actual_aggregates=$(hdfs dfs -cat "$aggregated/part-*" | wc -l)
-[[ "$actual_joined" -eq "$matched_rows" ]]
-[[ "$actual_aggregates" -eq "$aggregate_rows" ]]
+[[ "$actual_joined" -eq "$matched_rows" ]] || {
+  echo "Expected $matched_rows rows in joined, got $actual_joined" >&2
+  exit 1
+}
+[[ "$actual_aggregates" -eq "$aggregate_rows" ]] || {
+  echo "Expected $aggregate_rows rows in aggregates, got $actual_aggregates" >&2
+  exit 1
+}
 
 pipeline_end_ns=$(date +%s%N)
 python3 - "$runtime_dir/hadoop-pipeline.json" "$pipeline_started" \

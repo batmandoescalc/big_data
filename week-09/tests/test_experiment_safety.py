@@ -24,11 +24,40 @@ burst = module('hadoop_burst')
 probe = module('memory_probe')
 
 
+class EvidenceTests(unittest.TestCase):
+    """Public table rows agree with historical evidence and new probes supply their own metadata."""
+
+    def test_public_table_rows(self):
+        readme = (Path(__file__).resolve().parents[1] / 'README.md').read_text()
+        rows = list(module('result_tables').rows())
+        self.assertEqual(len(rows), 11)
+        for row in rows:
+            self.assertIn(row, readme)
+
+    def test_probe_version_and_interval_come_from_log(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            sample = dict(MemAvailable=5 * 1024**3, SwapTotal=0, SwapFree=0)
+            case = dict(mode='exact-set', cap_mib=128, service_properties='Result=oom-kill',
+                        host_samples=[sample])
+            (root / 'study.json').write_text(json.dumps(dict(cases=[case], before=sample)))
+            record = dict(kind='checkpoint', python='3.12.1', checkpoint=10000, records=20000,
+                          peak_rss_kib=42, memory_peak_bytes=42, elapsed_seconds=1,
+                          input_payload_bytes=640000, memory_current_bytes=42)
+            (root / '0-exact-set-128.log').write_text(json.dumps(record))
+            script = Path(burst.__file__).with_name('summarize_memory.py')
+            subprocess.run([os.sys.executable, str(script), directory, '--output', str(root / 'report.json')],
+                           capture_output=True, check=True)
+            summary = json.loads((root / 'report.json').read_text())
+            self.assertEqual(summary['python'], '3.12.1')
+            self.assertEqual(summary['cases'][0]['next_checkpoint_records'], 30000)
+
+
 class ExperimentSafetyTests(unittest.TestCase):
     """Experiments reject unsafe paths/caps and validate complete register evidence."""
 
     def test_reject_other_users_and_traversal(self):
-        for path in ('/user/bob/output', '/user/alice/../bob/output', '/tmp/output'):
+        for path in ('/user/bob/output', '/user/alice/../bob/output', '/tmp/output', '/user/alice/', '/user/alice/*', '/user/alice/.'):
             with self.assertRaises(ValueError):
                 burst.owned_path(path, 'alice')
         self.assertEqual(burst.owned_path('/user/alice/week09/', 'alice'),
@@ -67,12 +96,50 @@ class ExperimentSafetyTests(unittest.TestCase):
              patch.object(burst, 'REMOTE_ROOT', '/home/alice/project'), \
              patch.object(burst, 'HADOOP_HOME', '/opt/hadoop'), \
              patch.object(burst, 'run', return_value='/opt/hadoop/streaming.jar\n'):
-            command = burst.command_for('/user/alice/input', '/user/alice/out', 'test', 'alice')
+            command = burst.command_for('/user/alice/input', '/user/alice/out', 'test', 'alice', burst.streaming_jar())
         self.assertIn('mapreduce.map.memory.mb=1024', command)
         self.assertIn('yarn.app.mapreduce.am.resource.mb=1024', command)
         self.assertIn('yarn.app.mapreduce.am.staging-dir=/user/alice/.staging', command)
         self.assertIn('/home/alice/project/week-07/scripts/hadoop/fm_mapper.py',
                       command[command.index('-files') + 1])
+
+    def test_worker_first_or_repeated_hosts_are_rejected_before_submission(self):
+        with tempfile.TemporaryDirectory() as directory:
+            args = launch_args(Path(directory), 'guard', 1)
+            for hosts in ('worker,alice@controller,c,d', 'alice@controller,b,c,alice@b'):
+                args.hosts = hosts
+                with patch.object(burst, 'identity', return_value='alice'), \
+                     patch.object(burst, 'streaming_jar', return_value='jar'), \
+                     patch.object(burst, 'health') as health, self.assertRaises(ValueError):
+                    burst.launch(args)
+                health.assert_not_called()
+
+    def test_generated_input_matches_public_manifest_without_hdfs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / 'input'
+            with patch.object(burst, 'run', side_effect=AssertionError):
+                burst.generate_input(SimpleNamespace(evidence=root))
+            public = Path(__file__).resolve().parents[1] / 'results/input-manifest.json'
+            self.assertEqual(json.loads((root / 'input-manifest.json').read_text()),
+                             json.loads(public.read_text()))
+
+    def test_remote_plan_needs_no_ssh_hadoop_or_output_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            args = launch_args(Path(directory), 'offline', 2)
+            args.execute = False
+            with patch.object(burst, 'TRANSPORT', 'alice@controller'), \
+                 patch.object(burst, 'run', side_effect=AssertionError), \
+                 patch.object(burst, 'streaming_jar', side_effect=AssertionError):
+                self.assertEqual(burst.launch(args), 0)
+            self.assertFalse(args.evidence.exists())
+
+    def test_missing_swap_or_disk_evidence_and_any_used_swap_fail_closed(self):
+        for sample in ('42% /', 'SwapTotal: 0\nSwapFree: 0', 'SwapTotal: 1\nSwapFree: 0\n 40% /'):
+            with patch.object(burst, 'api', return_value={'clusterMetrics':
+                              dict(activeNodes=3, unhealthyNodes=0, lostNodes=0)}), \
+                 patch.object(burst, 'host_snapshot', return_value='MemAvailable: 5000000\n' + sample), \
+                 self.assertRaises(RuntimeError):
+                burst.health('unused', ['host'])
 
     def test_unhealthy_cluster_rejects_submission(self):
         with patch.object(burst, 'api', return_value={'clusterMetrics':
@@ -111,11 +178,65 @@ class ExperimentSafetyTests(unittest.TestCase):
                 burst.host_snapshot('worker')
             self.assertEqual(external.call_count, 2)
 
+    def failed_launch(self, root, error, remote=False, late=False):
+        args = launch_args(root, 'repeat', 1)
+        now = [99]
+        if late:
+            args.start_at = '1970-01-01T00:01:40Z'
+
+        def output_exists(path):
+            if late:
+                now[0] = 130
+            return False
+
+        old = dict(name='week09-repeat-alice-0', user='alice', id='application_1_8', state='RUNNING')
+        with (patch.object(burst, 'TRANSPORT', args.controller if remote else None),
+              patch.object(burst, 'identity', return_value='alice'),
+              patch.object(burst, 'streaming_jar', return_value='jar'),
+              patch.object(burst, 'run', return_value='99'),
+              patch.object(burst, 'exists', side_effect=output_exists),
+              patch.object(burst, 'health', return_value={}),
+              patch.object(burst, 'api', return_value={'apps': {'app': [old]}}),
+              patch.object(burst.time, 'time', side_effect=lambda: now[0]),
+              patch.object(burst.time, 'sleep'),
+              patch.object(burst.subprocess, 'Popen', side_effect=error) as start,
+              patch.object(burst.subprocess, 'run') as cancel):
+            self.assertEqual(burst.launch(args), 1)
+        return start, cancel, json.loads((args.evidence / 'manifest.json').read_text())
+
+    def test_interrupted_retry_never_cancels_previous_launch(self):
+        names = set()
+        for remote in (False, True):
+            with tempfile.TemporaryDirectory() as directory:
+                start, cancel, manifest = self.failed_launch(Path(directory), KeyboardInterrupt(), remote)
+                start.assert_called_once()
+                cancel.assert_not_called()
+                name = manifest['jobs'][0]['name']
+                self.assertIn(manifest['launch_id'], name)
+                names.add(name)
+        self.assertEqual(len(names), 2)
+
+    def test_hdfs_checks_can_miss_scheduled_start(self):
+        for remote in (False, True):
+            with self.subTest(remote=remote), tempfile.TemporaryDirectory() as directory:
+                start, cancel, manifest = self.failed_launch(Path(directory), OSError(), remote, late=True)
+                start.assert_not_called()
+                cancel.assert_not_called()
+                self.assertIn('scheduled start', manifest['abort_reason'])
+                self.assertNotIn('submitted_epoch', manifest['jobs'][0])
+
+    def test_failed_spawn_has_no_submission_time(self):
+        for remote in (False, True):
+            with self.subTest(remote=remote), tempfile.TemporaryDirectory() as directory:
+                start, _, manifest = self.failed_launch(Path(directory), OSError(), remote)
+                start.assert_called_once()
+                self.assertNotIn('submitted_epoch', manifest['jobs'][0])
+
     def test_health_abort_kills_only_the_recorded_experiment_application(self):
         events = []
 
         class Process:
-            stdout = iter(['Submitted application application_1_1\n'])
+            stdout = iter(['Submitted application application_1_1\n', 'unrelated application_1_2\n'])
             returncode = None
             def poll(self):
                 return self.returncode
@@ -130,6 +251,7 @@ class ExperimentSafetyTests(unittest.TestCase):
             args = launch_args(root, 'abort-test', 1)
             with patch.object(burst, 'TRANSPORT', None), \
                  patch.object(burst, 'identity', return_value='alice'), \
+                 patch.object(burst, 'streaming_jar', return_value='streaming.jar'), \
                  patch.object(burst, 'command_for', return_value=['fake-hadoop']), \
                  patch.object(burst, 'exists', return_value=False), \
                  patch.object(burst, 'run', return_value=''), \
@@ -154,7 +276,7 @@ class ClientBudgetTests(unittest.TestCase):
     """A stage is refused when its job clients would not fit in the controller's memory, and health is checked more often while jobs launch."""
 
     def check(self, available_mib, clients):
-        output = SimpleNamespace(stdout=f'MemAvailable: {available_mib * 1024} kB\n')
+        output = SimpleNamespace(stdout=f'MemAvailable: {available_mib * 1024} kB\nSwapTotal: 0\nSwapFree: 0\n 42% /\n')
         with patch.object(burst, 'api', return_value={'clusterMetrics':
                           dict(activeNodes=3, unhealthyNodes=0, lostNodes=0)}), \
              patch.object(burst.subprocess, 'run', return_value=output):
@@ -201,7 +323,7 @@ def launch_args(root, stage, jobs):
     expected.write_text(json.dumps({i: 0 for i in range(128)}))
     return SimpleNamespace(hdfs_input='/user/alice/input', hdfs_output='/user/alice/out',
                            stage=stage, start_at=None, expected=expected, jobs=jobs,
-                           execute=True, hosts='a,b,c,d', rm_url='unused', timeout=10,
+                           execute=True, hosts='alice@controller,b,c,d', controller='alice@controller', rm_url='unused', timeout=10,
                            evidence=root / 'evidence')
 
 
@@ -247,7 +369,7 @@ class SingleConnectionBatchTests(unittest.TestCase):
                                  lambda index, line: None, lambda line: None)
         self.assertEqual([client.poll() for client in clients], [0, 255, 255])
 
-    def remote_launch(self, root, jobs, lines, health):
+    def remote_launch(self, root, jobs, lines, health, registers=None):
         events = []
 
         class Connection:
@@ -256,10 +378,12 @@ class SingleConnectionBatchTests(unittest.TestCase):
             def wait(self, timeout=None):
                 return 0
 
-        registers = ''.join(f'{i}\t0\n' for i in range(128))
+        if registers is None:
+            registers = ''.join(f'{i}\t0\n' for i in range(128))
         finished = {'app': dict(state='FINISHED', finalStatus='SUCCEEDED')}
         with patch.object(burst, 'TRANSPORT', 'alice@controller'), \
              patch.object(burst, 'identity', return_value='alice'), \
+             patch.object(burst, 'streaming_jar', return_value='streaming.jar'), \
              patch.object(burst, 'command_for', return_value=['fake-hadoop']), \
              patch.object(burst, 'exists', return_value=False), \
              patch.object(burst, 'run', side_effect=lambda command: registers if 'dfs' in command else str(time.time())), \
@@ -285,6 +409,86 @@ class SingleConnectionBatchTests(unittest.TestCase):
         self.assertEqual([job['application_id'] for job in manifest['jobs']],
                          [f'application_1_{i}' for i in range(10)])
         self.assertTrue(all(job['registers_match'] for job in manifest['jobs']))
+
+    def test_dropped_connection_triggers_cleanup_even_if_all_clients_exited(self):
+        with tempfile.TemporaryDirectory() as directory:
+            code, _, events, manifest = self.remote_launch(
+                Path(directory), 1, ['JOB0 Submitted application application_1_2\n'], lambda *a: {})
+        self.assertEqual(code, 1)
+        self.assertIn('application cancelled', events)
+        self.assertEqual(manifest['cancelled_application_ids'], ['application_1_2'])
+
+    def test_wrong_or_missing_register_fails_validation(self):
+        for count, last in [(127, 0), (128, 1)]:
+            with tempfile.TemporaryDirectory() as directory:
+                registers = ''.join(f'{i}\t{last if i == 127 else 0}\n' for i in range(count))
+                code, _, _, manifest = self.remote_launch(
+                    Path(directory), 1, ['JOB0 BURST_EXIT 0\n'], lambda *a: {}, registers)
+                self.assertEqual(code, 1)
+                self.assertFalse(manifest['jobs'][0]['registers_match'])
+
+    def summarize(self, root):
+        script = Path(burst.__file__).with_name('summarize_hadoop.py')
+        result = subprocess.run([os.sys.executable, str(script), str(root / 'evidence'),
+                                 '--output', str(root / 'report.json')], check=True, text=True, capture_output=True)
+        return json.loads(result.stdout)['stages'][0]
+
+    def test_remote_shell_cannot_start_client(self):
+        for status in (126, 127):
+            lines = ['JOB0 BURST_START 101.0\n', 'JOB0 BURST_END 101.1\n',
+                     f'JOB0 BURST_EXIT {status}\n']
+            with tempfile.TemporaryDirectory() as directory:
+                code, _, _, manifest = self.remote_launch(Path(directory), 1, lines, lambda *a: {})
+            self.assertEqual(code, 1)
+            self.assertNotIn('submitted_epoch', manifest['jobs'][0])
+            self.assertNotIn('client_finished_epoch', manifest['jobs'][0])
+
+    def test_peaks_use_whole_polls(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            folder = root / 'evidence'
+            folder.mkdir()
+            jobs = [dict(index=i, application_id=name) for i, name in enumerate('ABC')]
+            (folder / 'manifest.json').write_text(json.dumps(dict(jobs=jobs)))
+            observations = [(1, 'A', 'RUNNING'), (1, 'B', 'ACCEPTED'),
+                            (2, 'C', 'ACCEPTED'), (2, 'B', 'RUNNING'), (2, 'A', 'FINISHED')]
+            (folder / 'observations.jsonl').write_text('\n'.join(
+                json.dumps(dict(time=t, app=dict(id=name, state=state)))
+                for t, name, state in observations))
+            stage = self.summarize(root)
+            self.assertEqual(stage['max_observed_running'], 1)
+            self.assertEqual(stage['max_observed_accepted'], 1)
+
+    def test_per_client_controller_times_survive_summary(self):
+        lines = ['JOB1 BURST_START 101.25\n', 'JOB0 BURST_START 101.0\n',
+                 'JOB0 BURST_END 104.0\n', 'JOB0 BURST_EXIT 0\n',
+                 'JOB1 BURST_END 106.25\n', 'JOB1 BURST_EXIT 0\n']
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.remote_launch(root, 2, lines, lambda *a: {})
+            stage = self.summarize(root)
+        self.assertEqual(stage['submitted_spread_seconds'], .25)
+        self.assertEqual(stage['median_client_turnaround_seconds'], 4)
+        self.assertEqual(stage['total_stage_seconds'], 5.25)
+
+    def test_legacy_and_aborted_manifests_leave_unmeasured_times_null(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'evidence').mkdir()
+            jobs = [dict(index=i, submitted_epoch=100, turnaround_seconds=5) for i in range(2)]
+            for aborted in (False, True):
+                manifest = dict(jobs=jobs)
+                if aborted:
+                    jobs[1] = dict(index=1)
+                    manifest['abort_reason'] = 'private cause'
+                (root / 'evidence/manifest.json').write_text(json.dumps(manifest))
+                stage = self.summarize(root)
+                self.assertEqual(stage['aborted'], aborted)
+                self.assertEqual(stage['missing_application_ids'], 2)
+                self.assertNotIn('private cause', json.dumps(stage))
+                for field in ('submitted_spread_seconds', 'total_stage_seconds',
+                              'median_client_turnaround_seconds', 'max_observed_running'):
+                    self.assertIsNone(stage[field])
 
     def test_remote_abort_closes_stdin_before_cancelling(self):
         class Unfinished:
@@ -320,10 +524,17 @@ class BatchScriptProcessTests(unittest.TestCase):
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         self.addCleanup(process.kill)
         self.addCleanup(process.stdout.close)
+        self.addCleanup(process.stdin.close)
         return process
 
     def client_pids(self, process, count):
-        return [int(process.stdout.readline().split()[1]) for _ in range(count)]
+        pids = []
+        while len(pids) < count:
+            line = process.stdout.readline()
+            self.assertTrue(line)
+            if 'BURST_START' not in line:
+                pids.append(int(line.split()[1]))
+        return pids
 
     def assert_all_gone(self, process, pids):
         process.wait(timeout=20)
@@ -336,7 +547,12 @@ class BatchScriptProcessTests(unittest.TestCase):
         process = self.start([['sh', '-c', 'echo first; exit 0'],
                               ['sh', '-c', 'echo second >&2; exit 3']])
         # stdin stays open: the script ends by itself once every client has.
-        self.assertEqual(sorted(process.stdout.read().splitlines()),
+        lines = process.stdout.read().splitlines()
+        for index in range(2):
+            tagged = [line.split() for line in lines if line.startswith(f'JOB{index} ')]
+            self.assertEqual([tagged[0][1], tagged[-2][1]], ['BURST_START', 'BURST_END'])
+            self.assertLessEqual(float(tagged[0][2]), float(tagged[-2][2]))
+        self.assertEqual(sorted(line for line in lines if 'BURST_START' not in line and 'BURST_END' not in line),
                          ['JOB0 BURST_EXIT 0', 'JOB0 first', 'JOB1 BURST_EXIT 3', 'JOB1 second'])
         process.wait(timeout=20)
 

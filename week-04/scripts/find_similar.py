@@ -222,8 +222,16 @@ def main():
     args = parser.parse_args()
     if args.output_dir.exists():
         parser.error(f"output already exists: {args.output_dir}")
-    args.output_dir.mkdir(parents=True)
-    final_k, final_b, final_r = (int(x) for x in args.final.split(","))
+    try:
+        final_k, final_b, final_r = map(int, args.final.split(","))
+    except ValueError:
+        parser.error("--final requires three integers: k,b,r")
+    if final_k not in args.k or (final_b, final_r) not in SETTINGS:
+        parser.error(f"--final must use a selected k and one of {SETTINGS} for (b,r)")
+    for name in FILES:
+        path = args.text_dir / f"{name}.txt"
+        if not path.is_file():
+            parser.error(f"missing {path}, fetch the Week 2 transcripts first")
 
     timer = Timer()
     started_utc = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -239,6 +247,7 @@ def main():
                                            in windows.values() if f == name) for name in FILES},
               "by_k": {}}
 
+    args.output_dir.mkdir(parents=True)
     for k in args.k:
         sets = timer.run(f"k={k}: shingle and hash windows", shingle_windows,
                          windows, args.shingle, k)

@@ -5,9 +5,8 @@ Pictures and a short summary: [Week 9 wiki page](https://github.com/batmandoesca
 This directory holds the memory-capacity and shared-job experiments for
 [Week 9, issue #24](https://github.com/batmandoescalc/big_data/issues/24).
 It measures retained-state memory on one worker and runs controlled submissions
-from two real accounts. It does not modify Hadoop settings. The four-algorithm
-timing comparison and the year-scale Wikipedia processing for the same issue
-are separate work.
+from two real accounts. It does not modify Hadoop settings. [Week 8](../week-08/README.md) compares the four algorithms on one day.
+The year-scale run was never performed. The topic pilot superseded it.
 
 ## What was measured
 
@@ -92,7 +91,7 @@ Input files use LF newlines across Windows and Linux. Their hashes are in
 
 All seven applications succeeded. Every job launched three mappers and one
 reducer, read 10,000 records, emitted 384 map summaries and wrote 128 final
-registers. The two-job launch spread was 0.019 seconds; four jobs were submitted
+registers. With the earlier launcher, the two-job client launch spread was 0.019 seconds; four clients started
 within 0.056 seconds. With four submitted jobs, some waited while at most two
 ApplicationMasters were observed running. This is evidence of queueing;
 single runs do not establish a general performance curve or a fairness policy.
@@ -115,8 +114,8 @@ normal account and were not required for this result.
 ### Two-account rounds
 
 On November 11 both students ran the launcher from their own accounts with the
-same agreed start time. Account A is the pull request author; account B is the
-other student. Every number is in
+same agreed start time. The labels A and B distinguish the two accounts.
+See the measurements in
 [concurrency-results.md](docs/concurrency-results.md) and
 [joint-session-summary.json](results/joint-session-summary.json).
 
@@ -138,8 +137,8 @@ unauthenticated connections, and the controller reset them. This is a limit of
 the sign-in path, not of Hadoop.
 
 **15 each.** All 30 applications reached YARN. The 30 job clients ran on the
-controller, and its available memory fell from about 3.4 GB to about 0.35 GB
-in about 45 seconds. Swap went into use and the load average reached about 30.
+controller. Available memory fell from 5,534 MB at 15:51:01 through
+3,454 MB at 15:51:18 to 351 MB at 15:52:04, a 63-second interval. Swap went into use and the load average reached about 30.
 Both launchers' RAM guards fired. Account A's first cancel missed application
 IDs that arrived late; a second pass cancelled its 14 unfinished applications.
 Account B's launcher aborted but its cleanup failed: its 15
@@ -173,6 +172,54 @@ The estimate comes from one round of one small job type. The clients did not
 all start at the same instant, and other processes on the controller change
 the starting point. It is not a tested threshold.
 
+## Rebuild the tables and trace the evidence
+
+Run `python3 week-09/scripts/result_tables.py` from the repo root. It reads
+the public results and prints the numeric rows of the memory, single-account
+and two-account tables in order. This checks the recorded measurements
+without resubmitting any jobs.
+
+- The offline generator below reproduces [input-manifest.json](results/input-manifest.json).
+- Each run of `summarize_memory.py` below consumes a private study and its
+  probe logs. The two runs produced [memory-summary.json](results/memory-summary.json)
+  and [memory-repeat-summary.json](results/memory-repeat-summary.json) with
+  [first](results/memory-summary-points.csv) and
+  [repeat](results/memory-repeat-summary-points.csv) checkpoint series.
+- [hadoop-summary.json](results/hadoop-summary.json) and
+  [interactive-recovery-summary.json](results/interactive-recovery-summary.json)
+  came from private stage folders. To summarize new stages for **one account**
+  use the command below, replacing the example folder names. Each needs a
+  manifest. Logs and observations supply counters and sampled states. Missing
+  evidence is left blank or `null`. Current reports add timing and abort
+  metadata to the historical format.
+
+```bash
+python3 week-09/scripts/summarize_hadoop.py runtime/one runtime/two runtime/four \
+  --output runtime/hadoop-summary.json
+```
+
+The remaining historical records required manual assembly. Private logs
+are outside Git, so these files cannot be regenerated from scratch here.
+
+- [joint-session-summary.json](results/joint-session-summary.json) combines
+  both students' manifests, register comparisons and ResourceManager snapshots.
+  Summarize each account separately. Match rounds by agreed UTC start and
+  stage, reconcile application IDs against YARN and count terminal states
+  separately from verified outputs. Preserve interrupted attempts. Never add
+  two independently sampled concurrency peaks.
+- [fifteen-each-applications.json](results/fifteen-each-applications.json)
+  records per-application ResourceManager timestamps relative to the planned
+  start, with account labels replacing identities.
+- [controller-memory-fifteen-each.txt](results/controller-memory-fifteen-each.txt)
+  is the sanitized series of available RAM, swap and load samples taken about
+  every five seconds.
+- [final-health.json](results/final-health.json) records November 10 checks
+  of YARN nodes and applications, HDFS reports and experiment-path fsck,
+  worker services and swap. The November 11 snapshot is in the joint summary.
+
+Keep raw logs, usernames, hosts and paths in ignored local storage.
+Inspect summaries for private details before sharing.
+
 ## Running the memory study
 
 Run on one otherwise idle worker with existing sudo rights; do not run alongside
@@ -191,7 +238,29 @@ The dry run creates nothing. Real runs require a new output directory, preserve
 failed logs and run one capped child at a time. The runner does not reconfigure
 or restart any Hadoop service. Inspect cluster health before and after it.
 
+## Reproduce the input and plan offline
+
+Run these from the repo root with a new evidence directory. `generate`
+rebuilds the three inputs, their manifest and the local register reference.
+A plan reads the account name from the input path and leaves jar discovery
+until execution. It cannot verify permissions or cluster health.
+
+```bash
+python3 week-09/scripts/hadoop_burst.py generate --evidence runtime/week09-input
+python3 week-09/scripts/hadoop_burst.py launch \
+  --hdfs-input /user/student/in --hdfs-output /user/student/out \
+  --expected runtime/week09-input/expected-registers.json \
+  --stage plan --rm-url http://unused --evidence runtime/plan --jobs 2
+```
+
 ## Running a two-account round
+
+**Live operations require separate authorization.** `prepare` uploads to HDFS
+immediately. Before uploading, check `yarn node -list`, `yarn application -list`
+and `hdfs dfsadmin -report` as the student. Stop if three workers are not
+healthy, there is other activity, HDFS has missing or corrupt blocks, or the
+checks are inconclusive. Use a fresh session path. Begin with one job and
+verify cleanup before any increase. Do not repeat the 15-each overload.
 
 Use separate SSH/Linux/HDFS identities, personal HDFS homes and personal staging.
 Do not share SSH keys. The workstation transport lets you use your existing
@@ -223,19 +292,28 @@ python3 week-09/scripts/hadoop_burst.py launch \
   --hdfs-input "$input" --hdfs-output "$output" \
   --expected runtime/joint-input/expected-registers.json \
   --evidence runtime/joint-one --stage joint-one --jobs 1 \
-  --rm-url "$rm_url" --hosts "$hosts" --start-at '2026-11-11T17:05:00Z'
+  --rm-url "$rm_url" --hosts "$hosts" --start-at "${START_UTC:?set a future ISO timestamp ending in Z}"
 # This prints the plan. Add --execute to submit at the agreed start time.
 ```
 
 The launcher samples the controller clock to estimate workstation offset and
 records the sampling uncertainty. Starts are close in time, not guaranteed to
-be exactly simultaneous. The time each batch was started is recorded. Both
+be exactly simultaneous. The launcher rechecks the schedule after HDFS
+checks and aborts if it wakes more than one wait interval (100 ms) late.
+The controller's Bash 5 shell records `EPOCHREALTIME` immediately before
+and after each client command. The difference between first and last start
+measures client launch spread. YARN admission happens later. Remote turnaround
+uses those shell timestamps. Local launches use process start and observed
+exit, which includes polling delay. Missing timestamps and old shared batch
+timestamps yield `null` for unavailable measurements. Both
 users must agree on the future epoch, stage, code revision, resource requests and input hashes.
 
 ### Checks before and during a stage
 
 The launcher refuses existing output paths or paths outside the submitting
-account's HDFS home. It checks three healthy workers and polls host RAM, swap
+account's HDFS home. Supply four distinct SSH targets. The first must match
+`--gateway` exactly, or `--controller` when running directly on the controller.
+Execution resolves the actual account and Streaming jar. It checks three healthy workers and polls host RAM, swap
 and filesystem use through the workstation's SSH connections. It stops on RAM
 below 2 GiB, any swap use, filesystem use over 85%, unhealthy/lost nodes,
 unexpected job failures or a maximum 20-minute stage deadline. Monitoring adds
@@ -265,7 +343,7 @@ remains. The guard was left as it is.
 All job clients start from one remote shell script over a single SSH
 connection. Each client's output lines and exit status come back tagged with
 its job number, so per-job logs and application IDs still work. A batch of
-any size is one sign-in, and every client starts together. Monitoring and
+any size is one sign-in, with clients started in parallel. Monitoring and
 cancellation still use their own short connections, one at a time, with
 `ssh -n -T` and a null stdin.
 
@@ -278,7 +356,9 @@ SIGTERM to every job client it started and SIGKILL 10 seconds later.
 
 1. Stop the job clients, as described above, so nothing new is submitted.
 2. Ask the ResourceManager for applications whose name and owner both match
-   this stage exactly. Repeat five times, two seconds apart, because an
+   this launch exactly. Each launch embeds a fresh ID in its job names,
+   so a repeated stage cannot select an earlier run. If no client or batch
+   started, skip cancellation. Repeat the lookup five times, two seconds apart, because an
    application can appear after the abort.
 3. Cancel every unfinished one. A cancel that fails or times out is retried
    on the next pass and does not stop the other cancels.
@@ -288,7 +368,11 @@ SIGTERM to every job client it started and SIGKILL 10 seconds later.
 Another user's application is never cancelled, because every lookup uses the
 exact name and owner match. Completed results are preserved.
 An independent monitoring terminal remains useful if the workstation loses its
-network connection. Do not rerun into the same output directories.
+network connection. Check `yarn application -list`, the controller's job client processes and
+cluster health after every abort. A missing application ID means the launcher
+did not observe it. Check the ResourceManager independently before concluding
+nothing was submitted. Stop if cleanup is uncertain. Never reuse a stage name
+or output directory.
 
 ### What the manifest records
 

@@ -48,7 +48,7 @@ def main():
                       memory_current_bytes=int((folder / 'memory.current').read_text()),
                       memory_peak_bytes=int((folder / 'memory.peak').read_text()),
                       cap_mib=args.expected_cap_mib, swap_max_bytes=0,
-                      python=sys.version.split()[0])
+                      checkpoint=args.checkpoint, python=sys.version.split()[0])
         if args.mode == 'exact-set':
             fields.update(retained_keys=len(state), table_bytes=sys.getsizeof(state))
         else:

@@ -11,7 +11,7 @@ import sys
 def load_dimensions(path: Path):
     values = {}
     with path.open("r", encoding="utf-8", newline="") as source:
-        reader = csv.reader(source, delimiter="\t")
+        reader = csv.reader(source, delimiter="\t", quoting=csv.QUOTE_NONE)
         next(reader, None)
         for fields in reader:
             if len(fields) != 2 or fields[0] in values:
@@ -32,13 +32,15 @@ def main():
         if len(fields) != 5:
             print(f"invalid fact row at input line {line_number}", file=sys.stderr)
             raise SystemExit(1)
-        _, key, words, text_bytes, _ = fields
+        _, key, words, text_bytes, text = fields
         if key not in dimensions:
             print(f"unknown dimension key at input line {line_number}: {key}", file=sys.stderr)
             raise SystemExit(1)
         try:
             words_value = int(words)
             bytes_value = int(text_bytes)
+            if bytes_value != len(text.encode("utf-8")):
+                raise ValueError("incorrect text_bytes")
         except ValueError:
             print(f"invalid measures at input line {line_number}", file=sys.stderr)
             raise SystemExit(1)

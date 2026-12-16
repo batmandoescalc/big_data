@@ -94,7 +94,7 @@ Before submission, we confirmed that all three workers were online and Python wa
 
 The Apollo 11 job then completed through YARN with three launched mapper tasks and one reducer. Results were saved to a new HDFS directory, preserving the input and earlier results.
 
-To verify correctness, a separate local program scanned the transcript characters and counted words independently. Every word and count matched the Hadoop output. All 20 repository tests passed, including five tests for the new word-count programs.
+To verify correctness, a separate local program scanned the transcript characters and counted words independently. Every word and count matched the Hadoop output. The [walkthrough](docs/apollo11-wordcount.md) includes a repeatable comparison. The original run did not record elapsed time.
 
 ## Results
 
