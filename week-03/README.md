@@ -29,12 +29,11 @@ into two tab-separated relations:
 The September 23 snapshot produced 8,430 utterance rows and 12 speaker rows.
 Ten utterances use four labels not present in the selected NASA speaker lookup:
 `CDF`, `CMP/LMP`, `PRESIDENT`, and `SWIM`. They remain in the input and are
-reported as unmatched instead of being silently corrected. Ten timestamp-like
-headers containing apparent `O`/`0` transcription errors are also reported in
-the generated manifest rather than guessed.
+reported as unmatched instead of being silently corrected. The manifest flags ten malformed headers.
+Nine have apparent `O`/`0` errors and one has `...` in place of a speaker code.
 
-Generated datasets and run evidence live under the ignored `data/` directory.
-They are reproducible and are not committed to Git.
+Generated relations and SQLite results live under `data/week-03/`. The launcher
+writes timing records to `week-03/runtime/<output-base-name>/`. Git ignores both.
 
 ## SQL version
 
@@ -72,7 +71,8 @@ order in which the values arrive. The first live attempt incorrectly assumed
 speaker metadata would arrive before its utterances. It emitted only 4,705
 joined rows. The reducer was changed to buffer values within each key group,
 and a reversed-order regression test was added. The failed HDFS output was
-retained; the corrected run used a new output path.
+retained and the corrected run used a new output path. [Week 5](../week-05/README.md)
+uses a map-side lookup to avoid buffering utterances for a popular speaker.
 
 The successful run used:
 
@@ -132,7 +132,8 @@ start time, elapsed seconds, exit status, row counts, and YARN application IDs.
 | Hadoop grouping and aggregation | 46.369373 seconds |
 | Hadoop full two-job pipeline | 95.340955 seconds |
 
-The Apollo source is about 2.2 MB and the relational input is smaller still.
+Week 3 reads only the air-to-ground transcript (837,054 bytes). Adding IDs,
+word counts and speaker metadata brings the two input tables to 1,006,421 bytes.
 That is below a normal HDFS block, so it creates too little map work to keep
 three workers busy. The two-stage Hadoop pipeline paid fixed costs twice:
 
@@ -185,7 +186,8 @@ References:
 
 ## Reproduction and tests
 
-From the repository root:
+From the repository root, skip the download if the Week 2 snapshot exists.
+Choose fresh directories for generated results.
 
 ```bash
 python3 week-02/scripts/fetch_apollo11.py --output data/apollo11
@@ -199,10 +201,28 @@ python3 week-03/scripts/sqlite_baseline.py \
 python3 -m unittest discover -s week-03/tests -v
 ```
 
-The Hadoop launcher is intended for the controller and the `hadoop` service
-account. It takes an existing HDFS input directory, a new result base, and the
-expected utterance, matched, and aggregate row counts. It never provisions or
-reconfigures the cluster.
+For an authorized rerun, use your own controller account and a checkout
+containing `common/`. Copy the relations and SQLite results into the same
+relative paths there. Confirm three live DataNodes, three running NodeManagers
+and healthy HDFS before submitting. The counts below apply to the recorded
+snapshot. For another snapshot check the preparation manifest and SQLite
+`runtime.json` first.
+
+```bash
+set -eo pipefail
+source /etc/profile.d/hadoop.sh
+run="/user/$USER/week-03/$(date -u +%Y%m%dT%H%M%SZ)"
+hdfs dfs -mkdir -p "/user/$USER/week-03"
+hdfs dfs -mkdir "$run"
+hdfs dfs -put data/week-03/relations/*.tsv "$run"
+bash week-03/scripts/mapreduce/run-hadoop.sh "$run" "$run" 8430 8420 4
+dest="data/week-03/hadoop-${run##*/}"
+mkdir "$dest"
+for name in joined aggregates; do
+  hdfs dfs -getmerge "$run/$name/part-*" "$dest/$name.tsv"
+done
+python3 week-03/scripts/verify_results.py --sqlite-dir data/week-03/sqlite --hadoop-dir "$dest"
+```
 
 ## Responsible AI use
 
