@@ -33,7 +33,7 @@ DOWNLOAD = '''# This is the data-access cell. Analytics below run on this comput
 # Reads your private .local/notebook-access.json settings if present.
 # With no settings, uses the four-record synthetic fixture (no connection needed).
 # Environment variables override saved settings; see the README for one-time setup.
-# Paste the instructor's public dataset SHA-256 here, or set the environment variable.
+# Use the full fingerprint in your instructor's settings or the environment.
 # Fixture mode does not require a trusted external hash; VM mode does.
 EXPECTED_SHA256 = os.environ.get("CSE4099_EXPECTED_SHA256")
 manifest, articles = configured_dataset(ROOT, expected_sha256=EXPECTED_SHA256)
@@ -76,8 +76,9 @@ def jaccard(left, right):
     return len(left & right) / len(union) if union else 0.0
 '''
 
-CHECKS = '''IMPLEMENTED = all(value is not None for value in (
-    tokenize("Red dogs!"), shingles("red dogs chase"), jaccard({1}, {1})))
+CHECKS = '''IMPLEMENTED = (tokenize("Red dogs!") is not None
+               and shingles("red dogs chase") is not None
+               and jaccard({1}, {1}) is not None)
 if not IMPLEMENTED:
     print("INCOMPLETE: implement the three functions above, then rerun this cell.")
 else:
@@ -152,13 +153,13 @@ Calculate exact article similarity locally. Start offline using the bundled data
 The default four-record fixture is original synthetic text, not Wikipedia data.
 No Hadoop job is submitted. Python 3.9+ is sufficient for the analysis code.
 
-Start with **Restart Kernel and Run All**. See [setup and VM access](../README.md).
+Start with **Restart Kernel and Run All Cells**. See the [student guide](https://github.com/batmandoescalc/big_data/blob/main/docs/student/README.md).
 Do not save connection details or authentication output in a shared notebook.
 ''' if not instructor else f'''# Wikipedia data on your computer: {title}
 
 This public worked example uses four synthetic articles by default.
 For graded work, prepare separate questions and expected answers.
-See [setup, limitations and tested access](../README.md).
+See the [instructor guide](https://github.com/batmandoescalc/big_data/blob/main/docs/instructor/README.md) and [tested limits](https://github.com/batmandoescalc/big_data/blob/main/week-11/README.md).
 '''), cell("markdown", "## 1. Find the helper code"), cell("code", SETUP),
                  cell("markdown", '''## 2. Load and check the data
 
@@ -178,25 +179,30 @@ of distinct shingles in either article. Use the stated empty-set convention.
                  cell("markdown", "## 4. Check the small cases"), cell("code", CHECKS),
                  cell("markdown", '''## 5. Compare a bounded local sample
 
-This exact comparison is a correctness baseline, not a scalable all-pairs method.
-For a large dataset it only uses the first 30 records. That prefix cannot establish
-precision/recall for the Week 10 volcanoes LSH output. A later extension can evaluate
-LSH against a complete bounded reference using the same shingling rules.
+Each article pairs with every other article once. Four articles give six pairs.
+For larger collections, we compare only the first 30 articles, giving 435 pairs.
+The first 30 may tell a different story from the full collection.
+
+Here we calculate every score in that sample. [Week 10](https://github.com/batmandoescalc/big_data/blob/main/week-10/README.md)
+tested a shortcut on all 3,406 volcano articles. MinHash summarizes each article
+with a short signature. Locality-sensitive hashing (LSH) groups similar signatures
+to suggest which pairs deserve a closer look. We need a full reference with the
+same word groups to count the pairs that shortcut missed.
 '''), cell("code", ANALYTICS), cell("markdown", "## 6. Expected fixture results"), cell("code", EXPECTED),
                  cell("markdown", '''## 7. Explain what happened
 
 - Which dataset ID, count and byte size did you verify? Was this synthetic or real data?
-- Which steps ran on the VM and which ran on your own computer?
-- Why does Park/Garden score 0.75? List the shared and different word pairs.
-- What does changing k do? What information do these word rules discard?
-- Why would an all-pairs calculation become expensive? Where could MinHash/LSH help?
-- For a real topic, inspect a few titles: are they on topic? Do not generalize from a prefix.
+- Which steps, if any, ran on a VM? Which ran on your computer?
+- For practice, explain why Park and Garden score 0.75. List shared and different word pairs.
+- What does changing k do? Try `shingles("red dogs chase blue balls", 3)` in a new cell
+  after section 3. Keep the default at 2 for the exercise. What do the word rules discard?
+- Why do comparisons grow so quickly? Where could MinHash and LSH help?
+- For a real topic, inspect a few titles. Do they fit the topic? Explain the limits of your sample.
 
-**Your explanation:** _Write here._
+**Your explanation and selected scores** · _Write here._
 
-Submit your functions, explanation and small results. Clear private connection
-settings and outputs before sharing. The unfilled starter reports INCOMPLETE;
-running it successfully is not the same as completing the exercise.
+Save your functions, explanation and small results in the notebook. Clear cell
+outputs before sharing it. Keep connection settings and downloaded data private.
 ''')]
         if instructor:
             cells.append(cell("markdown", '''## Instructor notes
