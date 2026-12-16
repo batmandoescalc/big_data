@@ -84,6 +84,16 @@ class DatasetChecks(unittest.TestCase):
             support.download_dataset("alias", "/data", self.root)
         self.assertEqual((self.root / "manifest.json").read_text(), "{")
 
+    def test_a_saved_copy_must_identify_the_dataset(self):
+        path = self.root / "manifest.json"
+        manifest = json.loads(path.read_bytes())
+        del manifest["dataset_id"]
+        for label in ({}, {"dataset_id": "  "}, {"dataset_id": 123}):
+            with self.subTest(label=label):
+                path.write_text(json.dumps({**manifest, **label}))
+                with self.assertRaisesRegex(ValueError, "dataset ID.*toy"):
+                    support.download_dataset("alias", "/data", self.root)
+
     def test_cut_saved_file_names_only_its_own_folder_and_stays_in_place(self):
         articles = self.root / "articles.jsonl"
         articles.write_bytes(b"changed")
@@ -222,6 +232,8 @@ class TransportChecks(unittest.TestCase):
         fixture = Path(__file__).parent / "fixtures/toy"
         manifest = (fixture / "manifest.json").read_bytes()
         articles = (fixture / "articles.jsonl").read_bytes()
+        unnamed = json.loads(manifest)
+        del unnamed["dataset_id"]
         cases = [
             (b"private greeting\n" + manifest, articles, "downloaded manifest.*whoami"),
             (b"\n" + manifest, b"\n" + articles, "byte limit.*whoami"),
@@ -229,6 +241,7 @@ class TransportChecks(unittest.TestCase):
             (manifest[:50], articles, "downloaded manifest.*again"),
             (b"", articles, "downloaded manifest.*again"),
             (b"[]", articles, "downloaded manifest.*again"),
+            (json.dumps(unnamed).encode(), articles, "Download failed verification"),
             (manifest, articles[:-1], "stopped early.*again"),
             (manifest, b"x" + articles[1:], "Download failed verification"),
         ]
@@ -249,6 +262,27 @@ class TransportChecks(unittest.TestCase):
             folder = Path(tmp) / "cache"
             self.download_replies(folder, manifest, (fixture / "articles.jsonl").read_bytes())
             self.assertEqual((folder / "manifest.json").read_bytes(), manifest)
+
+    def test_another_notebook_finishes_first(self):
+        fixture = Path(__file__).parent / "fixtures/toy"
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "cache"
+
+            def read(command, path, limit, timeout):
+                shutil.copyfile(fixture / path.name, path)
+                if path.name == "articles.jsonl":
+                    shutil.copytree(fixture, folder)
+                    (folder / "other-work").write_text("keep")
+
+            with patch.object(support, "_fetch_file", side_effect=read), \
+                    patch.object(support.shutil, "which", return_value="ssh"):
+                with self.assertRaisesRegex(ValueError, "run all cells again") as error:
+                    support.download_dataset("alias", "/data", folder)
+            self.assertNotIn(tmp, str(error.exception))
+            self.assertEqual(list(Path(tmp).iterdir()), [folder])
+            self.assertEqual((folder / "other-work").read_text(), "keep")
+            with patch("subprocess.Popen", side_effect=AssertionError("network used")):
+                self.assertEqual(len(support.download_dataset("alias", "/data", folder)[1]), 4)
 
     def test_failed_transfer_leaves_no_final_cache(self):
         with tempfile.TemporaryDirectory() as tmp:
