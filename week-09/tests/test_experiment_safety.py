@@ -178,11 +178,65 @@ class ExperimentSafetyTests(unittest.TestCase):
                 burst.host_snapshot('worker')
             self.assertEqual(external.call_count, 2)
 
+    def failed_launch(self, root, error, remote=False, late=False):
+        args = launch_args(root, 'repeat', 1)
+        now = [99]
+        if late:
+            args.start_at = '1970-01-01T00:01:40Z'
+
+        def output_exists(path):
+            if late:
+                now[0] = 130
+            return False
+
+        old = dict(name='week09-repeat-alice-0', user='alice', id='application_1_8', state='RUNNING')
+        with (patch.object(burst, 'TRANSPORT', args.controller if remote else None),
+              patch.object(burst, 'identity', return_value='alice'),
+              patch.object(burst, 'streaming_jar', return_value='jar'),
+              patch.object(burst, 'run', return_value='99'),
+              patch.object(burst, 'exists', side_effect=output_exists),
+              patch.object(burst, 'health', return_value={}),
+              patch.object(burst, 'api', return_value={'apps': {'app': [old]}}),
+              patch.object(burst.time, 'time', side_effect=lambda: now[0]),
+              patch.object(burst.time, 'sleep'),
+              patch.object(burst.subprocess, 'Popen', side_effect=error) as start,
+              patch.object(burst.subprocess, 'run') as cancel):
+            self.assertEqual(burst.launch(args), 1)
+        return start, cancel, json.loads((args.evidence / 'manifest.json').read_text())
+
+    def test_interrupted_retry_never_cancels_previous_launch(self):
+        names = set()
+        for remote in (False, True):
+            with tempfile.TemporaryDirectory() as directory:
+                start, cancel, manifest = self.failed_launch(Path(directory), KeyboardInterrupt(), remote)
+                start.assert_called_once()
+                cancel.assert_not_called()
+                name = manifest['jobs'][0]['name']
+                self.assertIn(manifest['launch_id'], name)
+                names.add(name)
+        self.assertEqual(len(names), 2)
+
+    def test_hdfs_checks_can_miss_scheduled_start(self):
+        for remote in (False, True):
+            with self.subTest(remote=remote), tempfile.TemporaryDirectory() as directory:
+                start, cancel, manifest = self.failed_launch(Path(directory), OSError(), remote, late=True)
+                start.assert_not_called()
+                cancel.assert_not_called()
+                self.assertIn('scheduled start', manifest['abort_reason'])
+                self.assertNotIn('submitted_epoch', manifest['jobs'][0])
+
+    def test_failed_spawn_has_no_submission_time(self):
+        for remote in (False, True):
+            with self.subTest(remote=remote), tempfile.TemporaryDirectory() as directory:
+                start, _, manifest = self.failed_launch(Path(directory), OSError(), remote)
+                start.assert_called_once()
+                self.assertNotIn('submitted_epoch', manifest['jobs'][0])
+
     def test_health_abort_kills_only_the_recorded_experiment_application(self):
         events = []
 
         class Process:
-            stdout = iter(['Submitted application application_1_1\n'])
+            stdout = iter(['Submitted application application_1_1\n', 'unrelated application_1_2\n'])
             returncode = None
             def poll(self):
                 return self.returncode
@@ -378,6 +432,16 @@ class SingleConnectionBatchTests(unittest.TestCase):
         result = subprocess.run([os.sys.executable, str(script), str(root / 'evidence'),
                                  '--output', str(root / 'report.json')], check=True, text=True, capture_output=True)
         return json.loads(result.stdout)['stages'][0]
+
+    def test_remote_shell_cannot_start_client(self):
+        for status in (126, 127):
+            lines = ['JOB0 BURST_START 101.0\n', 'JOB0 BURST_END 101.1\n',
+                     f'JOB0 BURST_EXIT {status}\n']
+            with tempfile.TemporaryDirectory() as directory:
+                code, _, _, manifest = self.remote_launch(Path(directory), 1, lines, lambda *a: {})
+            self.assertEqual(code, 1)
+            self.assertNotIn('submitted_epoch', manifest['jobs'][0])
+            self.assertNotIn('client_finished_epoch', manifest['jobs'][0])
 
     def test_per_client_controller_times_survive_summary(self):
         lines = ['JOB1 BURST_START 101.25\n', 'JOB0 BURST_START 101.0\n',

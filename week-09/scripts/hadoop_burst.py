@@ -18,6 +18,7 @@ import sys
 import threading
 import time
 import urllib.request
+import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
 TRANSPORT = None
@@ -412,13 +413,14 @@ def launch(args):
     expected = {int(k): v for k, v in json.loads(args.expected.read_text()).items()}
     if set(expected) != set(range(128)):
         raise ValueError('expected all 128 registers')
-    rows = [dict(index=i, name=f'week09-{args.stage}-{user}-{i}',
+    launch_id = uuid.uuid4().hex
+    rows = [dict(index=i, name=f'week09-{args.stage}-{user}-{launch_id}-{i}',
                  output=f'{output_root}/{args.stage}/job-{i}') for i in range(args.jobs)]
     jar = streaming_jar() if args.execute else '<resolved-at-submission>'
     for row in rows:
         row['command'] = command_for(input_path, row['output'], row['name'], user, jar)
     if not args.execute:
-        print(json.dumps(dict(dry_run=True, scheduled_epoch=target, jobs=rows), indent=2))
+        print(json.dumps(dict(dry_run=True, launch_id=launch_id, scheduled_epoch=target, jobs=rows), indent=2))
         return 0
     hosts = [host for host in args.hosts.split(',') if host]
     controller = TRANSPORT or args.controller
@@ -437,7 +439,7 @@ def launch(args):
         if exists(row['output']):
             raise RuntimeError('output already exists')
     args.evidence.mkdir(parents=True, exist_ok=False)
-    manifest = dict(stage=args.stage, user=user, scheduled_epoch=target,
+    manifest = dict(stage=args.stage, launch_id=launch_id, user=user, scheduled_epoch=target,
                     controller_clock_offset_seconds=offset,
                     clock_sample_uncertainty_seconds=(after_clock - before_clock) / 2,
                     poll_seconds=2, expected_sha256=checksum(expected), jobs=rows,
@@ -455,11 +457,11 @@ def launch(args):
             key = 'submitted_epoch' if stamp[1] == 'START' else 'client_finished_epoch'
             row[key] = float(stamp[2].replace(',', '.'))
             return
-        match = re.search(r'application_\d+_\d+', line)
+        match = re.search(r'\bSubmitted application (application_\d+_\d+)\b', line)
         if match:
             if 'application_id' not in row:
-                print(f'Job {row["index"]}: submitted {match[0]}', flush=True)
-            row['application_id'] = match[0]
+                print(f'Job {row["index"]}: submitted {match[1]}', flush=True)
+            row['application_id'] = match[1]
 
     def read_log(process, row):
         with (args.evidence / f'job-{row["index"]}.log').open('w') as log:
@@ -488,14 +490,22 @@ def launch(args):
         print('Ready. Scheduled controller time: ' +
               dt.datetime.fromtimestamp(target, dt.timezone.utc).isoformat() +
               f'; jobs: {len(rows)}. Waiting for the start time...', flush=True)
+        if TRANSPORT:
+            command = execution(batch_command([row['command'] for row in rows]), stdin=True)
+        if args.start_at and clock() > target:
+            raise ValueError('scheduled start already passed during preflight; choose a later time')
         while clock() < target:
             time.sleep(max(0, min(.1, target - clock())))
+        # Allow one wait interval for scheduler jitter, but never launch
+        # a stale batch after a suspended workstation resumes.
+        if args.start_at and clock() - target > .1:
+            raise ValueError('scheduled start missed while waiting')
         if TRANSPORT:
             # One SSH connection starts every client together. Its stdin stays
             # open for the whole stage; closing it stops the remote clients.
             manifest['timing_source'] = 'controller-shell'
             connection = subprocess.Popen(
-                execution(batch_command([row['command'] for row in rows]), stdin=True),
+                command,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.PIPE, text=True)
             for row in rows:
                 processes.append(BatchClient(connection))
@@ -505,10 +515,11 @@ def launch(args):
         else:
             manifest['timing_source'] = 'local-launch-and-poll'
             for row in rows:
-                row['submitted_epoch'] = clock()
+                submitted = clock()
                 process = subprocess.Popen(row['command'], stdout=subprocess.PIPE,
                                            stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True)
                 processes.append(process)
+                row['submitted_epoch'] = submitted
                 reader = threading.Thread(target=read_log, args=(process, row), daemon=True)
                 reader.start()
                 readers.append(reader)
@@ -544,6 +555,10 @@ def launch(args):
                     row['returncode'] = status
                     if not TRANSPORT:
                         row['client_finished_epoch'] = clock()
+                    elif status in (126, 127):
+                        # Bash timed an invocation it could not execute.
+                        row.pop('submitted_epoch', None)
+                        row.pop('client_finished_epoch', None)
             save()
             if any(row.get('returncode') not in (None, 0) for row in rows):
                 raise RuntimeError('a submission/job client failed')
@@ -562,9 +577,13 @@ def launch(args):
             manifest['client_stop_error'] = str(exc)
         # Known IDs come from this stage's own client logs and from exact
         # name and owner matches; cleanup looks again for late ones.
-        known_ids = {row['application_id'] for row in rows if 'application_id' in row}
+        started = rows[:len(processes)]
+        known_ids = {row['application_id'] for row in started if 'application_id' in row}
+        started_names = {row['name'] for row in started}
         try:
-            cancelled, failed = cancel_stage_applications(args.rm_url, set(names), user, known_ids)
+            cancelled, failed = [], []
+            if started_names:
+                cancelled, failed = cancel_stage_applications(args.rm_url, started_names, user, known_ids)
         except Exception as exc:
             cancelled, failed = [], sorted(known_ids)
             print(f'Cleanup stopped early: {exc}', flush=True)

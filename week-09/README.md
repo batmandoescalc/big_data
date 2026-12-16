@@ -299,7 +299,9 @@ python3 week-09/scripts/hadoop_burst.py launch \
 
 The launcher samples the controller clock to estimate workstation offset and
 records the sampling uncertainty. Starts are close in time, not guaranteed to
-be exactly simultaneous. The controller's Bash 5 shell records `EPOCHREALTIME` immediately before
+be exactly simultaneous. The launcher rechecks the schedule after HDFS
+checks and aborts if it wakes more than one wait interval (100 ms) late.
+The controller's Bash 5 shell records `EPOCHREALTIME` immediately before
 and after each client command. The difference between first and last start
 measures client launch spread. YARN admission happens later. Remote turnaround
 uses those shell timestamps. Local launches use process start and observed
@@ -355,7 +357,9 @@ SIGTERM to every job client it started and SIGKILL 10 seconds later.
 
 1. Stop the job clients, as described above, so nothing new is submitted.
 2. Ask the ResourceManager for applications whose name and owner both match
-   this stage exactly. Repeat five times, two seconds apart, because an
+   this launch exactly. Each launch embeds a fresh ID in its job names,
+   so a repeated stage cannot select an earlier run. If no client or batch
+   started, skip cancellation. Repeat the lookup five times, two seconds apart, because an
    application can appear after the abort.
 3. Cancel every unfinished one. A cancel that fails or times out is retried
    on the next pass and does not stop the other cancels.
