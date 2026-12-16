@@ -35,8 +35,13 @@ class ClassTopicTests(unittest.TestCase):
         self.recipe.write_text(json.dumps(self.m))
         commands = patch("subprocess.run")
         self.run_command = commands.start()
-        self.run_command.return_value = subprocess.CompletedProcess([], 0, stdout="")
+        self.absent = subprocess.CompletedProcess([], 1, stdout="", stderr="")
+        self.ok = subprocess.CompletedProcess([], 0, stdout="", stderr="")
+        self.run_command.side_effect = self.healthy_cluster
         self.addCleanup(commands.stop)
+
+    def healthy_cluster(self, command, **kwargs):
+        return self.absent if command[2:4] == ["-test", "-e"] else self.ok
 
     def invoke(self, action, path):
         output = io.StringIO()
@@ -117,7 +122,8 @@ class ClassTopicTests(unittest.TestCase):
     def test_publish_stages_both_files_and_uses_actual_bytes(self, _):
         self.invoke("publish", self.folder)
         commands = [list(map(str, call.args[0])) for call in self.run_command.call_args_list]
-        self.assertEqual(commands[0], ["hdfs", "dfs", "-ls", "-C", "/datasets/wikipedia-topics/"])
+        self.assertEqual(commands[0], ["hdfs", "dfs", "-test", "-e",
+                                      "/datasets/wikipedia-topics/" + self.name])
         stage = commands[1][-1]
         self.assertTrue(stage.startswith("topic-" + self.name + "-"))
         self.assertEqual(commands[1], ["hdfs", "dfs", "-mkdir", stage])
@@ -129,26 +135,26 @@ class ClassTopicTests(unittest.TestCase):
 
     @patch("builtins.input", return_value="publish")
     def test_unavailable_library_or_existing_version_never_stages(self, _):
-        self.run_command.return_value.stdout = "/datasets/wikipedia-topics/" + self.name + "\n"
-        with self.assertRaisesRegex(SystemExit, "already exists"):
-            self.invoke("publish", self.folder)
-        self.assertEqual(self.run_command.call_count, 1)
-        self.run_command.side_effect = subprocess.CalledProcessError(1, ["hdfs"])
-        with self.assertRaises(SystemExit):
-            self.invoke("publish", self.folder)
-        self.assertEqual(self.run_command.call_count, 2)
+        for code, error, reason in ((0, "", "already exists"), (1, "timeout", "Cannot check"),
+                                    (2, "", "Cannot check")):
+            with self.subTest(code=code):
+                self.run_command.reset_mock()
+                self.run_command.side_effect = [subprocess.CompletedProcess([], code, "", error)]
+                with self.assertRaisesRegex(SystemExit, reason):
+                    self.invoke("publish", self.folder)
+                self.assertEqual(self.run_command.call_count, 1)
 
     @patch("builtins.input", return_value="publish")
     def test_retry_after_a_partial_upload_or_refusal_uses_a_new_folder(self, _):
-        ok = self.run_command.return_value
         for step in (1, 2, 3):
             with self.subTest(step=step):
                 self.run_command.reset_mock()
-                self.run_command.side_effect = [ok] * step + [subprocess.CalledProcessError(1, ["hdfs"])]
+                self.run_command.side_effect = ([self.absent] + [self.ok] * (step - 1)
+                                                + [subprocess.CalledProcessError(1, ["hdfs"])])
                 with self.assertRaisesRegex(SystemExit, "same command"):
                     self.invoke("publish", self.folder)
                 self.assertEqual(self.run_command.call_count, step + 1)
                 first = self.run_command.call_args_list[1].args[0][-1]
-                self.run_command.side_effect = None
+                self.run_command.side_effect = self.healthy_cluster
                 self.invoke("publish", self.folder)
                 self.assertNotEqual(first, self.run_command.call_args.args[0][2])

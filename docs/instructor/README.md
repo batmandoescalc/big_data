@@ -79,6 +79,11 @@ your desk and HDFS as the library. A file on your desk is still private.
    version. Ignore unfinished `_incoming-…` folders.
    Stop on a connection or permission error. The cluster is already installed.
 
+   **No such file or directory?** Ask the operator whether this is a first
+   setup or a reset. If a reset lost the library, locate the approved backups.
+   For a confirmed first setup, [publish the first topic](01-collect.md).
+   The publisher creates the shared folder.
+
 ## Choose a collection
 
 | Topic | Articles | Version on the shelf |

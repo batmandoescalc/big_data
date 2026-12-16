@@ -39,11 +39,16 @@ def settings(manifest):
 
 def publish(folder, name, digest, size, destination, recipe_sha):
     """Each attempt uses a new HDFS home folder. Never trust an earlier partial copy."""
-    listing = subprocess.run(["hdfs", "dfs", "-ls", "-C", SHELF],
-                             stdout=subprocess.PIPE, text=True, check=True)
-    if any(Path(path).name == name for path in listing.stdout.splitlines()):
+    # The first publication also creates the library. Look for this version
+    # directly so a missing parent and an unavailable filesystem stay distinct.
+    probe = subprocess.run(["hdfs", "dfs", "-test", "-e", destination],
+                           capture_output=True, text=True)
+    if probe.returncode == 0:
         sys.exit(f"{destination} already exists. Nothing was staged or replaced.\n"
                  "Verify the shared copy from a student account before assigning it.")
+    if probe.returncode != 1 or probe.stderr or probe.stdout:
+        sys.exit(f"Cannot check {destination}. Nothing was staged. "
+                 "Ask the operator to check HDFS access.")
     stage = f"topic-{name}-{secrets.token_hex(6)}"
     print("Staging in your HDFS home:", stage, flush=True)
     subprocess.run(["hdfs", "dfs", "-mkdir", stage], check=True)
