@@ -1,58 +1,45 @@
 # Part 2. Read the assigned articles
 
-[Contents](../../README.md) | Back to [Part 1. Start offline](README.md)
+[Course home](../../README.md) · [Part 1. Start offline](README.md) · [Notebook reference](../../week-11/README.md)
 
-The same notebook can read a dataset that Matt assigns. It downloads a copy,
-checks it and compares articles on your computer. You do not collect articles,
-publish files or start a Hadoop job.
+Use the notebook you completed in Part 1. Your instructor manages the library.
+You download a verified copy and compare articles on your computer. You never
+need to collect articles, publish files or start a Hadoop job.
 
-## Who sends what
+**Before you start**, get three things from your instructor through the course channel.
 
-Matt owns the shared library, which is the read-only folder of class datasets.
+- Network instructions, your login, the controller address and its host fingerprint.
+- The JSON settings block for this assignment. The [example file](../../week-11/docs/notebook-access.example.json) selects **chess openings only**.
+- The expected dataset ID, article count, byte size and full SHA-256. This fingerprint identifies the article file. Changing one byte changes the fingerprint.
 
-| Who | What they provide |
-| --- | --- |
-| Matt | A JSON settings block for this assignment, plus the dataset ID, article count, byte size and full SHA-256 to expect. Also the approved network and login instructions. |
-| You | Your own connection name and, if needed, your key location. These stay on your computer. |
-| You, when finished | Your functions, explanation and small results. |
+## Step 1. Test your connection before class
 
-A SHA-256 is a fingerprint of the article file. If one byte changes, the
-fingerprint changes.
+Join the approved network. In the same kind of terminal you used in Part 1,
+replace `YOUR_SSH_ALIAS` with your connection name or `user@host`. Windows
+and WSL keep separate SSH settings.
 
-Finish Part 1 first and wait until you have everything in Matt's row. The
-[example settings](../../week-11/docs/notebook-access.example.json) in this
-repository are for chess openings only. Use them only if Matt assigned chess.
+```text
+ssh YOUR_SSH_ALIAS
+```
 
-## Step 1. Test your connection
+At first login, check the host fingerprint against the one you received
+before accepting. Sign in, type `exit` to return to your computer, then run
 
-1. Join the network Matt approved.
-2. Use the same kind of terminal as in Part 1. WSL and Windows keep separate
-   SSH settings. Run this with your own connection name, which can be an SSH
-   alias or `user@host`.
+```text
+ssh -o BatchMode=yes YOUR_SSH_ALIAS whoami
+```
 
-   ```text
-   ssh YOUR_SSH_ALIAS
-   ```
+**Your account name should print without a prompt.** If you need a specific
+key, add `-i` and its path after `ssh` in both commands. You only need the
+controller. See [SSH setup](../../week-01/docs/ssh-access.md).
 
-3. On a first login, compare the host fingerprint with the one in your
-   instructions before you accept it.
-4. Type `exit` to return to your computer.
-5. Check that login also works without a password prompt, as the notebook
-   needs.
+If you need a password or Duo prompt every time, stop here. Ask your
+instructor about [approved access options](../../week-11/README.md#password-only-accounts).
+You can keep working on the practice articles.
 
-   ```text
-   ssh -o BatchMode=yes YOUR_SSH_ALIAS whoami
-   ```
+## Step 2. Save the settings on your computer
 
-It should print your account name and return. If you log in with a specific key
-file, add `-i` and its path after `ssh` in both commands. The
-[SSH guide](../../week-01/docs/ssh-access.md) covers keys and first login. If
-you only have a password, read
-[password-only accounts](../../week-11/README.md#password-only-accounts).
-
-## Step 2. Save Matt's settings
-
-From the `big_data` folder, create a private settings file.
+In the `big_data` folder, open a private file.
 
 **macOS, Linux or WSL**
 
@@ -61,8 +48,6 @@ mkdir -p .local
 nano .local/notebook-access.json
 ```
 
-Paste Matt's JSON. Press **Ctrl+O**, **Enter**, then **Ctrl+X** to save and exit.
-
 **Windows PowerShell**
 
 ```powershell
@@ -70,70 +55,52 @@ New-Item -ItemType Directory -Force .local
 notepad .local\notebook-access.json
 ```
 
-Click **Yes** if asked to create the file. Paste Matt's JSON and save.
+1. Paste the instructor's JSON, including the braces. Replace `YOUR_SSH_ALIAS`
+   with the connection name that worked in Step 1.
+2. Only if you used `-i`, add this line just below the opening `{`. Replace the
+   filename and keep the comma. Use forward slashes even on Windows.
 
-## Step 3. Change only your connection details
-
-1. Replace `YOUR_SSH_ALIAS` with the connection name from Step 1.
-2. Only if Step 1 needed `-i`, add this line just below the opening `{`. Use
-   forward slashes, even on Windows.
-
-   ```json
+   ```text
    "SSH_KEY": "~/.ssh/YOUR_KEY_FILENAME",
    ```
 
-3. Leave the dataset path, source kind and SHA-256 exactly as Matt sent them.
-   Never add a password.
-4. Check that Git ignores the file.
+3. Leave the path, source kind and hash as issued. Never add a password.
+   In nano press **Ctrl+O**, **Enter**, **Ctrl+X**. In Notepad save and close.
+4. Confirm that Git ignores the file. The command should print its path.
 
    ```text
    git check-ignore .local/notebook-access.json
    ```
 
-It should print `.local/notebook-access.json`.
+## Step 3. Start Jupyter in a fresh terminal
 
-## Step 4. Start Jupyter in a fresh terminal
+Save your notebook and stop any running Jupyter server with **Ctrl+C** twice.
+Open a new terminal in `big_data`. Settings in the terminal take priority
+over the file you just saved. Check for old ones.
 
-Jupyter remembers the settings it was launched with. Restarting the kernel
-does not clear them, so start again from a new terminal.
+**macOS, Linux or WSL**
 
-1. Save your notebook. Press **Ctrl+C** twice in the old terminal and close it.
-2. Open a new terminal and `cd` into your `big_data` folder.
-3. Check for leftover settings.
+```bash
+env | grep CSE4099_
+```
 
-   **macOS, Linux or WSL**
+**Windows PowerShell**
 
-   ```bash
-   env | grep CSE4099_
-   ```
+```powershell
+Get-ChildItem Env:CSE4099_*
+```
 
-   **Windows PowerShell**
+Nothing should print. If a name appears, see the table below. Then
+[open the notebook](README.md#step-3-open-the-notebook) and choose
+**Kernel → Restart Kernel and Run All Cells… → Restart**.
 
-   ```powershell
-   Get-ChildItem Env:CSE4099_*
-   ```
+## Step 4. Verify the articles
 
-   Nothing should print. If a name appears, see the recovery table below.
+In section 2, compare **all four values** with your instructor's message.
+The ID, count, bytes and all 64 characters of the SHA-256 must match.
+Check that the source is the VM and the synthetic flag is `False`.
 
-4. Open the notebook with the same command as
-   [Part 1, Step 3](README.md#step-3-open-the-notebook).
-
-## Step 5. Verify the articles
-
-Choose **Kernel**, then **Restart Kernel and Run All Cells…**, then
-**Restart**. Compare section 2 with Matt's message.
-
-| Notebook line | What it must match |
-| --- | --- |
-| `Dataset` | The dataset ID Matt sent |
-| `Verified articles` | The article count Matt sent |
-| `Verified bytes` | The byte size Matt sent, shown without commas |
-| `SHA-256` | All 64 characters Matt sent |
-| `Synthetic teaching fixture` | `False` |
-| `Source` | `VM dataset (verified local copy)` |
-
-If Matt assigned chess openings, the output looks like this. Other topics
-have different values.
+This example is for **chess openings**. Other topics will have different values.
 
 ```text
 Dataset: enwiki-chess-openings-9f1e378bd7db
@@ -145,32 +112,26 @@ Source: VM dataset (verified local copy)
 SHA-256 checked; analytics will use the verified local copy.
 ```
 
-Stop and ask Matt if any value differs. **INCOMPLETE** below section 2 only
-means your functions are blank. The articles can still be verified.
+**Stop if any value differs.** Tell your instructor privately.
+`INCOMPLETE` in a later section means you still have a function to finish.
 
-## Step 6. Read the results
+## Step 5. Explain and submit your results
 
-With your functions complete, section 5 compares at most the first 30
-articles. Thirty articles make 435 pairs. Section 6 prints `Real topic`
-because the practice answers no longer apply.
+Section 5 compares at most the first 30 articles. Thirty articles make
+435 pairs. You see the top ten. The first 30 may differ from the rest of
+the collection. Even the [best chess pair](../../week-11/README.md#shared-chess-openings-example)
+scores just 0.134. Section 6 prints `Real topic` because practice answers
+no longer apply.
 
-Those 30 are the start of the file, not a random sample. Look at a few titles
-before you draw a conclusion.
-
-## Step 7. Keep shared reads private
-
-1. Leave `.local/` and `data/` out of anything you share. They hold your
-   connection details and the downloaded articles.
-2. Write your small results in section 7.
-3. Choose **Edit**, then **Clear Outputs of All Cells**, and save before you
-   share the notebook.
-
-Reading never changes the shared library. Later runs reuse the verified copy
-on your computer.
+Write your selected scores and explanation in section 7. Follow the
+[save and submission steps](README.md#step-7-explain-save-and-stop).
+Keep your settings and downloaded articles private. Subsequent runs check
+and reuse your saved copy without contacting the library.
 
 ## Go back to the practice articles
 
-Open a new terminal in `big_data` and run the commands for your system.
+Stop Jupyter and open a new terminal in `big_data`. Use the command for your
+system. Close this terminal when you finish to return to your assignment.
 
 **macOS, Linux or WSL**
 
@@ -185,20 +146,13 @@ $env:CSE4099_DATA_MODE = 'fixture'
 .venv\Scripts\python.exe -m notebook week-11/notebooks/student.ipynb
 ```
 
-This overrides Matt's settings until you stop Jupyter. Close that terminal
-before you return to the assigned articles.
-
 ## If something goes wrong
 
 | What you see | What to do |
 | --- | --- |
-| `synthetic-dogs-v1` instead of the assigned ID | Check that the file is `.local/notebook-access.json` inside `big_data`, with no extra `.txt`. Then repeat Step 4. |
-| A `CSE4099_` name in a fresh terminal | Your terminal profile sets it. On macOS, Linux or WSL run `unset NAME`. In PowerShell run `Remove-Item Env:NAME`. Use the full name shown, then start Jupyter from that terminal. |
-| `JSONDecodeError` | Check for a missing comma or quote. Paste Matt's JSON again if needed. |
-| `SSH read failed` | Repeat Step 1 on the approved network. If both commands work, ask Matt to check the path and your read access. |
-| `Dataset differs from the instructor's expected SHA-256` | Compare the path and SHA-256 with Matt's message. If they match, stop and tell Matt. Do not edit the hash to make it pass. |
-| `Article file size differs` or `Article SHA-256 differs` | Your local copy is damaged or incomplete. Move the folder inside `data/week-11/` somewhere else and run all cells again. |
-
----
-
-[Contents](../../README.md) | [Notebook reference](../../week-11/README.md)
+| `synthetic-dogs-v1` instead of the assigned ID | Check for `.local/notebook-access.json` inside `big_data` with no extra `.txt`. Confirm `DATA_MODE` is `vm` and repeat Step 3. |
+| A `CSE4099_` name in a fresh terminal | Run `unset NAME` on macOS, Linux or WSL, or `Remove-Item Env:NAME` in PowerShell. Use the full name shown and start Jupyter in that terminal. |
+| `JSONDecodeError` | Look for a missing comma or quote. Paste the original JSON again if needed. |
+| `SSH read failed` | Repeat Step 1. If it works, ask your instructor to confirm the path and your read access. |
+| `Dataset differs from the instructor's expected SHA-256` | Compare the path and SHA-256 with the assignment. If they match, stop and tell your instructor. Never edit the hash to make it pass. |
+| `Article file size differs` or `Article SHA-256 differs` | Move the damaged copy inside `data/week-11/` to a separate private folder and run all cells again. |

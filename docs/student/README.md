@@ -6,8 +6,9 @@ You will open a real notebook, write three short functions and check your
 answers. Four practice articles come with the repository. You need no
 university account, and nothing you do here collects or publishes data.
 
-You need Git and Python 3.9 or newer. Steps 1 and 2 use the internet. The rest
-works offline.
+You need [Git](https://git-scm.com/downloads) and
+[Python 3.9 or newer](https://www.python.org/downloads/). Steps 1 and 2
+use the internet. The rest works offline, entirely on your computer.
 
 ## Step 1. Get a fresh copy
 
@@ -41,7 +42,8 @@ py -m venv .venv
 .venv\Scripts\python.exe -m pip install notebook
 ```
 
-The last lines should include `Successfully installed`.
+Look for `Successfully installed`. If Linux or WSL reports `ensurepip is
+not available`, use the [setup fix below](#if-something-goes-wrong).
 
 ## Step 3. Open the notebook
 
@@ -122,23 +124,38 @@ Pairs at Jaccard >= 0.5: 3
 PASS: all six toy comparisons match the hand-worked answer.
 ```
 
-If you get stuck, compare with the
-[worked example](../../week-11/notebooks/instructor-key.ipynb).
+For practice, compare with the [worked example](../../week-11/notebooks/instructor-key.ipynb).
+Check your instructor's rules before using it for graded work.
 
 ## Step 7. Explain, save and stop
 
-1. Double-click the text cell in section 7 and write your explanation.
-2. Choose **File**, then **Save Notebook**.
-3. In the terminal, press **Ctrl+C** twice to stop Jupyter.
+1. Double-click the text cell in section 7. Write your explanation and type
+   the scores you want to report. Press **Shift+Enter** to finish editing.
+2. For a submission, choose **Edit → Clear Outputs of All Cells**. Your
+   functions and section 7 answers stay in the notebook.
+3. Choose **File → Save Notebook**. Submit the saved `student.ipynb` as
+   directed by your instructor. Keep `.local/` and `data/` private.
+4. In the terminal, press **Ctrl+C** twice to stop Jupyter.
 
 To come back later, open a terminal in `big_data` and repeat Step 3.
+The [glossary](../GLOSSARY.md) explains MinHash, LSH and other study terms.
 
 ## If something goes wrong
+
+**No `ensurepip` on Linux or WSL?** If you have
+[uv](https://docs.astral.sh/uv/getting-started/installation/), run these
+two lines from your fresh clone, then continue at Step 3. They work without
+administrator access even if Step 2 left a partial `.venv`.
+
+```bash
+uv venv --allow-existing --seed .venv
+.venv/bin/python -m pip install notebook
+```
 
 | What you see | What to do |
 | --- | --- |
 | `destination path 'big_data' already exists` | Add a new folder name to the end of the clone command, such as `big_data_fresh`, and `cd` into that folder. |
-| `ensurepip is not available` on Ubuntu or WSL | Run `sudo apt install python3-venv`, then repeat Step 2. |
+| No `ensurepip` or `uv` on Ubuntu | Ask the computer administrator for `python3-venv`, then repeat Step 2. |
 | `py` is not recognized on Windows | Install Python from [python.org](https://www.python.org/downloads/), open a new PowerShell window and repeat Step 2. |
 | No browser tab opens | Copy the `http://localhost` address from the terminal into your browser. Click `student.ipynb` if you see a file list. |
 | `Open the notebook inside your cloned big_data repository` | Stop Jupyter and open the copy inside `big_data` with Step 3. |

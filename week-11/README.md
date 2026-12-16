@@ -63,6 +63,11 @@ only the first **30**, producing **435** comparisons. Both the helper default
 and the notebook use `MAX_EXACT_ARTICLES = 30`. This prefix is not a random
 sample or an accuracy evaluation of the full topic's LSH candidates.
 
+In that sample, the highest score was **0.134** for *French Defence* and
+*Sicilian Defence*. None reached 0.5. Articles about the same game can use
+very different wording. The 0.75 practice score comes from two sentences
+that differ by just one word.
+
 On December 13, 2026 a second student account verified the shared chess files
 and ran the key and completed starter locally. Earlier SSH tests used synthetic
 data on the VM filesystem and in HDFS. These checks used keys. Ordinary HDFS
