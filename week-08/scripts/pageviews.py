@@ -38,8 +38,7 @@ import tempfile
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from dgim_reduced_error import DGIMReduced  # noqa: E402
-from dgim_study import week7_original_estimate  # noqa: E402
+from dgim_reduced_error import DGIMReduced, week7_original_estimate  # noqa: E402
 
 FILE_PATTERN = re.compile(r"^pageviews-(\d{8})-(\d{2})0000\.gz$")
 _MASKS = tuple(1 << bit for bit in range(8))

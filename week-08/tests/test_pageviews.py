@@ -14,8 +14,7 @@ sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "week-07" / "scripts"))
 
 from download_pageviews import file_name, file_url, parse_hours  # noqa: E402
-from dgim_reduced_error import DGIMReduced  # noqa: E402
-from dgim_study import week7_original_estimate  # noqa: E402
+from dgim_reduced_error import DGIMReduced, week7_original_estimate  # noqa: E402
 from pageviews import (HashedBloom, HashedFM, WeightedAMS, fill_exact_from,  # noqa: E402
                        find_files, key_hash, parse_line, run)
 from streaming import DGIM, AMSSecondMoment, exact_second_moment  # noqa: E402

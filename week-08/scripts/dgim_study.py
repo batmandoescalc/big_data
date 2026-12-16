@@ -30,7 +30,7 @@ import random
 import statistics
 import time
 
-from dgim_reduced_error import DGIMReduced
+from dgim_reduced_error import DGIMReduced, week7_original_estimate
 
 
 def wikipedia_bits(path, threshold, max_lines=None):
@@ -65,26 +65,6 @@ def query_lengths(window, count, seed):
     while len(ks) < count:
         ks.add(rng.randint(1, window))
     return sorted(ks)
-
-
-def week7_original_estimate(buckets, now, last):
-    """Week 7 before the fix (commit 141deb1): kept only for comparison.
-
-    That version counted every bucket whose timestamp is inside the range in
-    full, then added half of the first bucket outside the range, whose bits
-    are all expired.  Week 7 now uses the book's rule (section 4.6.4: half of
-    the oldest in-range bucket), the same rule as DGIMReduced.  ``buckets``
-    is a newest-first list of (size, timestamp) pairs.
-    """
-    cutoff = now - last
-    total = 0.0
-    for size, timestamp in buckets:
-        if timestamp > cutoff:
-            total += size
-        else:
-            total += size / 2
-            break
-    return total
 
 
 def run_stream(name, bits, window, rs, query_times, ks, seed):

@@ -53,19 +53,13 @@ shopt -u nullglob
 
 # -files links each script into the task folder from its own cache folder and
 # Python resolves the link, so sibling modules need PYTHONPATH=. to import.
-modules="$script_dir/../pageviews.py,$script_dir/../dgim_reduced_error.py,$script_dir/../dgim_study.py,$week7/streaming.py"
+modules="$script_dir/../pageviews.py,$script_dir/../dgim_reduced_error.py"
 fm_files="$script_dir/fm_pageviews_mapper.py,$week7/hadoop/fm_reducer.py,$modules"
 exact_files="$script_dir/exact_distinct_mapper.py,$script_dir/exact_distinct_reducer.py,$modules"
 
 mkdir -p "$results_dir"
 results="$results_dir/results.tsv"
-printf 'job\treducers\twall_seconds\tmap_input_records\tmap_output_records\treduce_shuffle_bytes\treduce_input_records\tanswer\n' >"$results"
-
-# Read one counter from the job summary Hadoop prints when a job ends.
-counter() {
-  awk -F= -v name="$1" '{ label = $1; sub(/^[[:space:]]+/, "", label) }
-    label == name { value = $2 } END { print value }' "$2"
-}
+python3 "$script_dir/job_summary.py" --header >"$results"
 
 # run_job NAME FILES MAPPER REDUCER FINISH_SCRIPT
 # Both jobs go through this one command, so their settings cannot differ:
@@ -93,10 +87,7 @@ run_job() {
   seconds=$(( $(date +%s) - started ))
   hdfs dfs -test -e "$output/$name/_SUCCESS"
   answer=$(hdfs dfs -cat "$output/$name/part-*" | python3 "$script_dir/$finish")
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$reducers" "$seconds" \
-    "$(counter 'Map input records' "$log")" "$(counter 'Map output records' "$log")" \
-    "$(counter 'Reduce shuffle bytes' "$log")" "$(counter 'Reduce input records' "$log")" \
-    "$answer" >>"$results"
+  python3 "$script_dir/job_summary.py" "$name" "$reducers" "$seconds" "$answer" <"$log" >>"$results"
 }
 
 # One job after the other, never together: each attached "hadoop jar" client
