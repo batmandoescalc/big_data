@@ -1,6 +1,7 @@
 """Streaming sketches stay bounded and give defensible estimates on known streams."""
 
 from pathlib import Path
+import math
 import sys
 import json
 import subprocess
@@ -10,6 +11,8 @@ import unittest
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
+from fm_bias import trial
+from run_experiment import run
 from event_generator import generate_events  # noqa: E402
 from streaming import (  # noqa: E402
     AMSSecondMoment, BloomFilter, DGIM, FlajoletMartin, exact_recent_ones,
@@ -28,6 +31,13 @@ class BloomTests(unittest.TestCase):
             filter_.add(value)
         self.assertTrue(all(value in filter_ for value in values))
         self.assertEqual(filter_.memory_bytes, 32)
+
+    def test_absent_probes_approximate_expected_false_positive_rate(self):
+        bloom = BloomFilter(2048, 4)
+        for user in range(400):
+            bloom.add(user)
+        measured = sum(key in bloom for key in range(400, 10400)) / 10000
+        self.assertAlmostEqual(measured, (1 - math.exp(-4 * 400 / 2048)) ** 4, delta=0.015)
 
     def test_invalid_shape_is_rejected(self):
         with self.assertRaises(ValueError):
@@ -51,6 +61,12 @@ class FlajoletMartinTests(unittest.TestCase):
         self.assertEqual(whole.registers, left.merge(right).registers)
         self.assertGreater(whole.estimate(), 20)
         self.assertLess(whole.estimate(), 200)
+
+    def test_documented_signed_error_across_twenty_key_sets(self):
+        errors = [trial(seed) for seed in range(20)]
+        self.assertAlmostEqual(sum(errors) / len(errors), -5.33, places=2)
+        self.assertAlmostEqual(min(errors), -18.39, places=2)
+        self.assertAlmostEqual(max(errors), 11.87, places=2)
 
     def test_incompatible_merges_fail(self):
         with self.assertRaises(ValueError):
@@ -140,9 +156,14 @@ class HadoopFMTests(unittest.TestCase):
 class RepeatedBenchmarkTests(unittest.TestCase):
     """Repeated stream summaries retain fixed sketches while exact state grows."""
 
+    def test_empty_stream_has_undefined_percentage_error(self):
+        self.assertIsNone(run([], 16, 8, 4, 64, 2)["results"]["flajolet_martin"]["percent_error"])
+        self.assertIsNone(summarize([run_once(0, 1)])[0]["median_fm_error_percent"])
+
     def test_summary_has_one_row_per_size_and_fixed_fm_memory(self):
-        summary = summarize([run_once(100, 1, users=50), run_once(200, 2, users=50)])
+        summary = summarize([run_once(100, 1, users=50), run_once(200, 2, users=200)])
         self.assertEqual([row["events"] for row in summary], [100, 200])
+        self.assertLess(summary[0]["median_exact_set_bytes"], summary[1]["median_exact_set_bytes"])
         self.assertEqual([row["fm_bytes"] for row in summary], [128, 128])
 
 

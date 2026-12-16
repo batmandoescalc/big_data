@@ -28,8 +28,18 @@ does not require it to be stored first.
 `scripts/streaming.py` contains the four sketches and exact reference helpers.
 `scripts/run_experiment.py` computes the exact answers as running totals too:
 a set of users, a count per user, and the last `window` error bits.  It never
-saves the stream, so its peak memory stays flat as the stream grows (1.26 MB at
-both 100,000 and 300,000 events; saving every event used 6.7 MB and 20.5 MB).
+saves the stream. Exact state grows with distinct users, capped here by
+`--users 10000`. With that fixed population, peak Python allocation stayed
+near 1.26 MB at both sizes. To repeat the measurement from the repo root,
+
+```bash
+for size in 100000 300000; do
+  python3 week-07/scripts/run_experiment.py --events "$size" --users 10000 \
+    --output "runtime/week-07/$size.json"
+done
+```
+
+
 The sketches themselves retain fixed or logarithmic-sized summaries as events
 arrive.
 
@@ -48,7 +58,7 @@ python3 week-07/scripts/run_experiment.py \
   --output runtime/week-07/ten-thousand.json
 ```
 
-### Representative local result
+### Local result for seed 4099
 
 The command above was run on the development workstation.  It processed
 10,000 generated events with 1,000 exact distinct user IDs.  The result is
@@ -61,6 +71,17 @@ comparison with Hadoop.
 | FM distinct users | 1,000 | 1,015.6 (1.56% error) | 128 bytes |
 | AMS second moment | 109,934 | 109,687.5 (0.22% error) | 1,024 bytes |
 | DGIM recent errors | 35 in the last 1,024 events | 38 (8.57% error) | 144 bytes |
+
+**FM accuracy.** The 1.56% error above is one favorable result. Run
+`python3 week-07/scripts/fm_bias.py` to repeat 20 trials with seeds 0–19.
+Each seed selects 1,000 distinct IDs from a billion possibilities. Changing
+only the order of the same IDs would leave all 128 register maxima unchanged.
+Mean signed error was **−5.33%**, ranging from −18.39% to +11.87%. At the
+100,000-event defaults the estimate was 8,469.2 for 9,997 users (−15.28%).
+We keep the historical harmonic mean of `2**maximum / 0.77351` for comparison
+with the Hadoop run. The scale factor does not remove this bias. Register
+equality checks the merge, independently of estimator accuracy. The reports
+use JSON `null` for percentage error when the exact answer is zero.
 
 Week 8 corrected the DGIM estimate to the book's rule (count half of the
 oldest bucket inside the range, not the bucket just outside it); the

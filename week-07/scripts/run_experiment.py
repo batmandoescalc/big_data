@@ -15,21 +15,19 @@ from streaming import AMSSecondMoment, BloomFilter, DGIM, FlajoletMartin
 
 
 def percent_error(estimate, exact):
-    """Return percentage error, treating two zero values as an exact match."""
-    return 0.0 if exact == 0 else abs(estimate - exact) / exact * 100
+    """Return percentage error, or null when the denominator is zero."""
+    return None if exact == 0 else abs(estimate - exact) / exact * 100
 
 
-def run(events, window, registers, estimators, bloom_bits, bloom_hashes):
+def run(events, window, registers, estimators, bloom_bits, bloom_hashes, seed=4099):
     """Process an iterable once; the exact answers are kept as running totals too.
 
     The exact side keeps a set of users, a count per user, and the last
-    ``window`` error bits.  None of these grows with the stream length, so the
-    reported peak memory reflects the summaries rather than a saved copy of
-    every event.
+    ``window`` error bits. The set and counts grow with distinct users.
     """
     bloom = BloomFilter(bloom_bits, bloom_hashes)
     fm = FlajoletMartin(registers)
-    ams = AMSSecondMoment(estimators)
+    ams = AMSSecondMoment(estimators, seed)
     dgim = DGIM(window)
     exact_users, frequencies = set(), Counter()
     recent = deque(maxlen=window)
@@ -114,7 +112,7 @@ def main():
                   if hasattr(args, key)}
     event_args["count"] = args.events
     result = run(generate_events(**event_args), args.window, args.registers,
-                 args.estimators, args.bloom_bits, args.bloom_hashes)
+                 args.estimators, args.bloom_bits, args.bloom_hashes, args.seed)
     result["generator"] = event_args
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
