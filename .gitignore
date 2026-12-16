@@ -12,3 +12,4 @@ preflight-output/
 .worktrees/
 .venv/
 .ipynb_checkpoints/
+my-data/

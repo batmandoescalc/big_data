@@ -58,5 +58,21 @@ to work. For the full cross-week index of scripts and results, see the
 | --- | --- | --- |
 | Local reference | An independent non-Hadoop implementation (local scan or SQLite) whose output Hadoop must match exactly. | 2-5 |
 | Canonicalized output | Results sorted and normalized so two implementations can be compared for exact equality. | 3, 5 |
-| Median ratio | Median Hadoop runtime divided by median SQLite runtime at one input size; 1.0 would mean equal speed. | 5 |
+| Median ratio | Median Hadoop runtime divided by median SQLite runtime at one input size; a value of 1 means equal elapsed times for the timed steps. The two commands include different preparation work. | 5 |
 | Spark | A newer engine that keeps intermediate data in memory between steps and usually runs on HDFS and YARN. Discussed as an estimate, not yet measured here. | 3, 5 |
+
+## Streams and datasets
+
+| Term | Meaning in this repository | Week |
+| --- | --- | --- |
+| Sketch | A compact summary updated as events arrive. It trades some accuracy for bounded storage. | 7–9 |
+| Bloom filter | A bit array used to test membership. A positive answer can be wrong. | 7–8 |
+| Flajolet–Martin (FM) | Estimates how many different keys appeared by tracking unusually long runs of zero bits in hashed keys. Workers combine registers by taking maxima. | 7–9 |
+| AMS | A sampling method for estimating the sum of squared frequencies. Frequent keys contribute disproportionately. | 7–8 |
+| DGIM | Approximates the number of ones in a recent window of bits using buckets of increasing size. | 7–8 |
+| Pageview | A request counted by Wikimedia. One hourly record can represent many views of one page. | 8 |
+| Manifest | A file describing a dataset. A topic manifest records the article revisions needed for a rebuild. | 8, 10–11 |
+| SHA-256 | A digest of file contents. Compare it with a trusted value to detect changed bytes. | 8, 10–11 |
+| Precision | The fraction of proposed pairs that meet the exact similarity threshold. | 4, 10 |
+| Recall | The fraction of all qualifying pairs that the search found. | 4, 10 |
+| Fixture | A small, fixed input with known answers. The notebook includes four synthetic articles. | 11 |
