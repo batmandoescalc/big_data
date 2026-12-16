@@ -9,6 +9,7 @@ CC0 public domain dedication). One gzipped file per hour.
 - A partial file is resumed with an HTTP Range request when the server allows
   it; otherwise it is downloaded again from the start.
 - A manifest JSON (url, bytes, sha256 per file) is written next to the data.
+- ``--verify MANIFEST`` checks local files offline without writing anything.
 - ``--dry-run`` only sends HEAD requests and prints URLs and total bytes.
 
 Usage:
@@ -21,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+from http.client import HTTPException
 import json
 from pathlib import Path
 import sys
@@ -89,7 +91,6 @@ def download(url: str, target: Path, expected: int, retries: int = 3) -> None:
     for attempt in range(1, retries + 1):
         have = target.stat().st_size if target.exists() else 0
         if have > expected:
-            target.unlink()
             have = 0
         headers = {"Range": f"bytes={have}-"} if have else {}
         try:
@@ -99,7 +100,7 @@ def download(url: str, target: Path, expected: int, retries: int = 3) -> None:
                 with target.open(mode) as handle:
                     for chunk in iter(lambda: response.read(CHUNK), b""):
                         handle.write(chunk)
-        except (urllib.error.URLError, OSError) as error:
+        except (urllib.error.URLError, OSError, HTTPException) as error:
             print(f"  attempt {attempt} failed: {error}", file=sys.stderr)
             time.sleep(5 * attempt)
             continue
@@ -110,6 +111,32 @@ def download(url: str, target: Path, expected: int, retries: int = 3) -> None:
     raise RuntimeError(f"could not download {url} after {retries} attempts")
 
 
+def verify(directory: Path, manifest: Path, day: str, hours: list[int]) -> int:
+    """Check every requested local file against a separate reference manifest."""
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    entries = {entry["file"]: entry for entry in data["files"]}
+    if data["day"] != day or len(entries) != len(data["files"]):
+        raise ValueError("reference manifest has a different day or duplicate files")
+    failed = 0
+    for hour in hours:
+        name = file_name(day, hour)
+        path = directory / name
+        if name not in entries:
+            reason = "missing from reference manifest"
+        elif not path.is_file():
+            reason = "missing local file"
+        elif path.stat().st_size != entries[name]["bytes"]:
+            reason = "size mismatch"
+        elif sha256_of(path) != entries[name]["sha256"]:
+            reason = "SHA-256 mismatch"
+        else:
+            continue
+        print(f"{name}: {reason}", file=sys.stderr)
+        failed += 1
+    print(f"Verified {len(hours) - failed}/{len(hours)} files against {manifest}")
+    return int(failed != 0)
+
+
 def main(argv=None) -> int:
     """Parse arguments, then HEAD (dry run) or download every requested hour."""
     parser = argparse.ArgumentParser(description=__doc__,
@@ -117,11 +144,19 @@ def main(argv=None) -> int:
     parser.add_argument("--day", default="20261027", help="YYYYMMDD (default 20261027)")
     parser.add_argument("--hours", default="00-23", help="e.g. 00-23 or 12 (default 00-23)")
     parser.add_argument("--out-dir", type=Path, default=Path("data/week-08/pageviews"))
-    parser.add_argument("--dry-run", action="store_true",
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--verify", type=Path, metavar="MANIFEST",
+                      help="check local copies against saved sizes and SHA-256 hashes offline")
+    mode.add_argument("--dry-run", action="store_true",
                         help="print URLs and total bytes via HEAD; download nothing")
     args = parser.parse_args(argv)
 
-    hours = parse_hours(args.hours)
+    try:
+        hours = parse_hours(args.hours)
+        if args.verify:
+            return verify(args.out_dir, args.verify, args.day, hours)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        parser.error(str(error))
     plan = []
     for hour in hours:
         url = file_url(args.day, hour)
@@ -136,28 +171,34 @@ def main(argv=None) -> int:
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = args.out_dir / "manifest.json"
-    old = {}
+    entries = {}
     if manifest_path.exists():
-        old = {entry["file"]: entry
-               for entry in json.loads(manifest_path.read_text())["files"]}
-    entries = dict(old)  # keep entries for hours not requested this time
+        saved = json.loads(manifest_path.read_text())
+        if saved["day"] != args.day:
+            parser.error("use a separate output directory for each day")
+        entries = {entry["file"]: entry for entry in saved["files"]}
+    reference = Path(__file__).resolve().parents[1] / "results/pageviews-manifest.json"
+    expected = {}
+    if args.day == "20261027" and reference.exists():
+        expected = {row["file"]: row["sha256"] for row in json.loads(reference.read_text())["files"]}
     for hour, url, size in plan:
         name = file_name(args.day, hour)
         target = args.out_dir / name
-        if target.exists() and target.stat().st_size == size:
+        if target.exists() and target.stat().st_size != size:
+            parser.error(f"{name} differs in size from the server. Preserve it and use a new --out-dir")
+        if target.exists():
             print(f"skip  {name} (complete, {size:,} bytes)")
         else:
             print(f"fetch {name} ({size:,} bytes)", flush=True)
             started = time.perf_counter()
-            download(url, target, size)
+            partial = target.with_suffix(".gz.part")
+            download(url, partial, size)
+            partial.replace(target)
             seconds = time.perf_counter() - started
             print(f"  done in {seconds:.1f} s ({size / 1e6 / max(seconds, 1e-9):.1f} MB/s)")
-            old.pop(name, None)
-        cached = old.get(name)
-        if cached and cached.get("bytes") == size:
-            digest = cached["sha256"]
-        else:
-            digest = sha256_of(target)
+        digest = sha256_of(target)
+        if name in expected and digest != expected[name]:
+            print(f"Warning: {name} differs from the published Week 8 results", file=sys.stderr)
         entries[name] = {"file": name, "url": url, "bytes": size, "sha256": digest}
         listed = [entries[key] for key in sorted(entries)]
         # Rewrite after every file so an interrupted run keeps its progress.
