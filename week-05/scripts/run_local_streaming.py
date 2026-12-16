@@ -22,7 +22,7 @@ def run(facts: Path, dimensions: Path, output: Path) -> int:
             capture_output=True,
             check=True,
         ).stdout
-    shuffled = "\n".join(sorted(mapped.splitlines())) + "\n"
+    shuffled = "".join(sorted(mapped.splitlines(keepends=True)))
     reduced = subprocess.run(
         [sys.executable, str(script_dir / "aggregate_reducer.py")],
         input=shuffled,

@@ -33,7 +33,7 @@ while True:
 
 def rows(path, expected_fields):
     with path.open("r", encoding="utf-8", newline="") as source:
-        reader = csv.reader(source, delimiter="\t")
+        reader = csv.reader(source, delimiter="\t", quoting=csv.QUOTE_NONE)
         next(reader, None)
         for line_number, fields in enumerate(reader, start=2):
             if len(fields) != expected_fields:
@@ -66,9 +66,14 @@ def run(facts: Path, dimensions: Path, database: Path, output: Path):
             """
         )
         connection.executemany("INSERT INTO dimensions VALUES (?, ?)", rows(dimensions, 2))
+        keys = {row[0] for row in connection.execute("SELECT dimension_key FROM dimensions")}
         batch = []
         loaded = 0
         for record_id, key, words, text_bytes, text in rows(facts, 5):
+            if key not in keys:
+                raise ValueError(f"unknown dimension key: {key}")
+            if int(text_bytes) != len(text.encode("utf-8")):
+                raise ValueError(f"incorrect text_bytes for {record_id}")
             batch.append((record_id, key, int(words), int(text_bytes), text))
             if len(batch) >= 5000:
                 connection.executemany("INSERT INTO facts VALUES (?, ?, ?, ?, ?)", batch)

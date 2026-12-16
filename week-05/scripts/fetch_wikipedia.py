@@ -6,14 +6,13 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
-import hashlib
 import json
 from pathlib import Path
 import re
 import urllib.parse
 import urllib.request
 
-from prepare_wikipedia import parse_size
+from prepare_wikipedia import full_selection, hash_file, parse_size
 
 
 PART_RE = re.compile(
@@ -46,7 +45,9 @@ def select_parts(status, max_compressed_bytes):
     total = 0
     for _, _, _, name, metadata in sorted(candidates):
         size = int(metadata["size"])
-        if selected and total + size > max_compressed_bytes:
+        if total + size > max_compressed_bytes:
+            if not selected:
+                raise ValueError("first dump part exceeds --max-compressed")
             break
         selected.append(
             {
@@ -64,7 +65,7 @@ def select_parts(status, max_compressed_bytes):
 
 def load_manifest_parts(path, max_compressed_bytes):
     manifest = json.loads(path.read_text(encoding="utf-8"))
-    parts = manifest.get("parts") or []
+    parts = full_selection(manifest)
     required = {"name", "url", "bytes", "sha1"}
     if not parts or any(not required.issubset(part) for part in parts):
         raise ValueError("source manifest contained no complete dump-part records")
@@ -80,19 +81,11 @@ def shard_parts(parts, count, index):
     return parts[index::count]
 
 
-def sha1(path):
-    digest = hashlib.sha1()
-    with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def download(part, output_dir):
     destination = output_dir / part["name"]
     if destination.exists():
         if destination.stat().st_size == part["bytes"] and (
-            not part["sha1"] or sha1(destination) == part["sha1"]
+            not part["sha1"] or hash_file(destination, "sha1") == part["sha1"]
         ):
             return destination
         raise ValueError(f"existing file does not match manifest: {destination}")
@@ -102,7 +95,7 @@ def download(part, output_dir):
             target.write(chunk)
     if temporary.stat().st_size != part["bytes"]:
         raise ValueError(f"download size mismatch: {part['name']}")
-    if part["sha1"] and sha1(temporary) != part["sha1"]:
+    if part["sha1"] and hash_file(temporary, "sha1") != part["sha1"]:
         raise ValueError(f"download checksum mismatch: {part['name']}")
     temporary.replace(destination)
     return destination
@@ -156,9 +149,14 @@ def main():
         "shard_index": args.shard_index,
         "parts": parts,
     }
-    (args.output_dir / "source-manifest.json").write_text(
-        json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
-    )
+    name = "source-manifest.json"
+    if args.shard_count > 1:
+        name = f"source-manifest.shard-{args.shard_index}-of-{args.shard_count}.json"
+    destination = args.output_dir / name
+    # Resuming from the pinned file in place needs no new manifest.
+    if not args.source_manifest or args.source_manifest.resolve() != destination.resolve():
+        with destination.open("x", encoding="utf-8") as target:
+            target.write(json.dumps(manifest, indent=2) + "\n")
     if not args.manifest_only:
         with ThreadPoolExecutor(max_workers=args.workers) as executor:
             futures = {
