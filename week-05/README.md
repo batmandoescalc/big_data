@@ -220,6 +220,10 @@ scheduling and process startup still remain visible in the runtime.
 ## Cluster safety and reproduction
 
 The benchmark does not provision machines or change Hadoop configuration.
+Sample preparation records SHA-256 hashes of both TSV files. The matrix
+verifies both hashes before staging. For an older manifest without hashes,
+preserve the original and prepare a new sample in a fresh directory.
+
 Before staging data, [`preflight-cluster.sh`](scripts/preflight-cluster.sh)
 requires three live HDFS workers, three live YARN workers, a healthy filesystem,
 replication factor two, and 25% capacity headroom above two replicas of the

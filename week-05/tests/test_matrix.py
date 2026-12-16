@@ -54,3 +54,22 @@ class MatrixTests(unittest.TestCase):
                                     text=True, capture_output=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("unexpected input size", result.stderr)
+
+    def test_rejects_same_length_edits_before_staging(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source.xml"
+            source.write_text(XML)
+            sample, = prepare.prepare([source], root / "samples", [1000])
+            for name, old, new in (("pages.tsv", b"\t3\t", b"\t9\t"),
+                                   ("namespaces.tsv", b"Template", b"Tamplate")):
+                path = sample / name
+                original = path.read_bytes()
+                self.assertIn(old, original)
+                path.write_bytes(original.replace(old, new, 1))
+                result = subprocess.run(
+                    ["python3", SCRIPTS / "plan_samples.py", sample.parent],
+                    text=True, capture_output=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("SHA-256", result.stderr)
+                path.write_bytes(original)

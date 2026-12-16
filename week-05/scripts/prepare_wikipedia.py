@@ -191,6 +191,8 @@ def prepare(sources, output_root: Path, targets, snapshot="unknown", source_urls
             "snapshot": snapshot,
             "target_bytes": sample["target_bytes"],
             "actual_bytes": sample["bytes"],
+            "pages_sha256": hash_file(sample["pages"]),
+            "namespaces_sha256": hash_file(dimensions),
             "page_rows": sample["rows"],
             "dimension_rows": len(namespaces),
             "output_rows": len(sample["dimension_keys"]),

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validate every prepared sample before staging and total both TSVs."""
 
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -20,9 +21,16 @@ def plan(root):
         if facts.stat().st_size != manifest["actual_bytes"]:
             raise ValueError(f"unexpected input size: {sample}")
         for path, key in [(facts, "page_rows"), (dimensions, "dimension_rows")]:
+            digest = hashlib.sha256()
+            lines = 0
             with path.open("rb") as source:
-                if sum(1 for _ in source) != manifest[key] + 1:
-                    raise ValueError(f"unexpected {key}: {sample}")
+                for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                    digest.update(chunk)
+                    lines += chunk.count(b"\n")
+            if digest.hexdigest() != manifest.get(f"{path.stem}_sha256"):
+                raise ValueError(f"missing or mismatched SHA-256 for {path}. Prepare a fresh sample.")
+            if lines != manifest[key] + 1:
+                raise ValueError(f"unexpected {key}: {sample}")
         total += facts.stat().st_size + dimensions.stat().st_size
     return total
 
