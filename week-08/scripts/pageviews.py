@@ -13,10 +13,10 @@ Each hourly dump line is ``wiki_code page_title views 0``.  The stream key is
 - DGIM: does not hash; bit = 1 when a line's views reach a threshold.
 
 The exact answers need every distinct key, which does not fit comfortably in
-Python memory for a whole day (about 60 million keys).  The exact side
+Python memory for a whole day (about 49 million keys).  The exact side
 therefore writes (hash, views) pairs to 64 partition files on disk by the top
 6 hash bits, then aggregates one partition at a time.  Two different keys
-sharing a 64-bit hash would merge; with about 6e7 keys the chance of even
+sharing a 64-bit hash would merge; with about 5e7 keys the chance of even
 one such collision is about n^2 / 2^65, roughly 1e-4, so it is ignored.
 
 Python standard library only (the course cluster runs Python 3.9).
@@ -273,10 +273,12 @@ def find_files(input_dir: Path, hours) -> list:
     found = []
     for path in sorted(Path(input_dir).iterdir()):
         match = FILE_PATTERN.match(path.name)
-        if match and int(match.group(2)) in hours:
+        if match and int(match.group(2)) in hours and path.is_file():
             found.append((int(match.group(2)), path))
-    if not found:
-        raise FileNotFoundError(f"no pageviews-*-HH0000.gz files for hours {hours} in {input_dir}")
+    missing = set(hours).difference(hour for hour, _ in found)
+    if missing:
+        labels = ", ".join(f"{hour:02d}" for hour in sorted(missing))
+        raise FileNotFoundError(f"missing hours {labels} in {input_dir}")
     days = {FILE_PATTERN.match(path.name).group(1) for _, path in found}
     if len(days) != 1 or len(found) != len({hour for hour, _ in found}):
         raise ValueError("expected exactly one file per hour from a single day")
@@ -525,8 +527,8 @@ def run(files, bloom_capacity=60_000_000, bloom_fp=0.01, fm_register_bits=12,
                                      "and title within an hour), not the order views "
                                      "happened",
                 "sketch_memory_bytes": dgim.memory_bytes,
-                "exact_memory_bytes": (dgim_window + 7) // 8,
-                "exact_memory_note": "one bit per line in the window",
+                "exact_memory_bytes": None,
+                "exact_memory_note": "deque of hot arrival times, memory not measured",
             },
         },
         "runtime_seconds": {"stream_pass_all_sketches": round(stream_seconds, 2),

@@ -213,7 +213,11 @@ def main(argv=None) -> int:
                         help="folder for the temporary exact-answer partitions (default: system temp)")
     args = parser.parse_args(argv)
 
-    files = find_files(args.input_dir, set(parse_hours(args.hours)))
+    try:
+        files = find_files(args.input_dir, set(parse_hours(args.hours)))
+    except (OSError, ValueError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
     if len(files) < 2:
         parser.error("need at least 2 hours: earlier hours build the Bloom filter, the last probes it")
     if args.work_dir is not None:

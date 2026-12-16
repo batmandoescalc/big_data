@@ -29,7 +29,7 @@ import tempfile
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from download_pageviews import parse_hours  # noqa: E402
+from download_pageviews import parse_hours, sha256_of  # noqa: E402
 from pageviews import fill_exact_from, find_files, run  # noqa: E402
 
 
@@ -62,9 +62,26 @@ def main(argv=None) -> int:
     if args.exact_from is not None and not args.skip_exact:
         parser.error("--exact-from needs --skip-exact")
     reference = None
-    if args.exact_from is not None:
-        reference = json.loads(args.exact_from.read_text(encoding="utf-8"))
-    files = find_files(args.input_dir, set(parse_hours(args.hours)))
+    try:
+        files = find_files(args.input_dir, set(parse_hours(args.hours)))
+        if args.exact_from is not None:
+            reference = json.loads(args.exact_from.read_text(encoding="utf-8"))
+            dataset = reference["dataset"]
+            if (dataset["files"] != [path.name for _, path in files]
+                    or dataset["hours"] != [hour for hour, _ in files]):
+                raise ValueError("reference run has different dataset files or hours, refusing")
+            dgim = reference["algorithms"]["dgim"]
+            if (dgim["window_lines"] != args.dgim_window
+                    or dgim["hot_threshold_views"] != args.hot_threshold):
+                raise ValueError("reference run has different DGIM settings, refusing")
+            if reference["algorithms"]["fm"]["exact"] is None:
+                raise ValueError("reference run has no exact answers")
+        hashes = {path.name: sha256_of(path) for _, path in files}
+        if reference is not None and hashes != reference["dataset"].get("sha256"):
+            raise ValueError("reference run has different dataset hashes, refusing")
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
     started = time.perf_counter()
     work_dir = None
     if args.work_dir is not None and not args.skip_exact:
@@ -81,6 +98,7 @@ def main(argv=None) -> int:
     finally:
         if work_dir is not None:
             shutil.rmtree(work_dir, ignore_errors=True)
+    result["dataset"]["sha256"] = hashes
     if reference is not None:
         try:
             fill_exact_from(result, reference)
