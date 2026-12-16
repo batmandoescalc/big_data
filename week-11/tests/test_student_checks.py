@@ -54,3 +54,17 @@ def shingles(text, k=2):
         passed, output = self.run_checks(code)
         self.assertFalse(passed)
         self.assertIn("k=-1", output)
+
+    def test_shingles_must_follow_the_same_word_rules_as_tokenize(self):
+        for pattern in (r"\w+", "[a-z']+"):
+            with self.subTest(pattern=pattern):
+                code = SOLUTION + f"""
+def shingles(text, k=2):
+    if k < 1:
+        raise ValueError
+    words = re.findall({pattern!r}, text.lower())
+    return set(zip(*(words[i:] for i in range(k))))
+"""
+                passed, output = self.run_checks(code)
+                self.assertFalse(passed)
+                self.assertIn("shingles needs a fix", output)
