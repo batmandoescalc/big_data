@@ -76,12 +76,10 @@ ones, so run them from top to bottom.
 
    ![Section 2 output showing dataset synthetic-dogs-v1, 4 verified articles, 711 verified bytes, the full SHA-256 and the source bundled fixture](images/week-11-verified.png)
 
-4. Scroll to section 4. Check for **INCOMPLETE**.
+4. Scroll to section 4. Check for `INCOMPLETE: tokenize returned nothing yet`.
 
-   ![Section 4 output reading INCOMPLETE, implement the three functions above, then rerun this cell](images/week-11-incomplete.png)
-
-**INCOMPLETE** means the functions are still blank. Your setup works, and the
-exercise is waiting for you. The same word appears in sections 5 and 6.
+**INCOMPLETE** means there is still a function to finish. Your setup works, and
+the exercise is waiting for you. The same word appears in sections 5 and 6.
 
 ## Step 5. Write three functions
 
@@ -91,8 +89,8 @@ Click the code cell in section 3 and replace each `return None`.
 
 | Function | What it returns |
 | --- | --- |
-| `tokenize` | A list of lowercase words. `Red DOGS, 12 balls!` gives `red`, `dogs`, `balls`. |
-| `shingles` | A set of neighboring word groups. With `k=2` these are word pairs. Raise `ValueError` when `k` is below 1. |
+| `tokenize` | Lowercase the text and keep runs of the letters a through z. `A red DOG, 12 balls!` gives `a`, `red`, `dog`, `balls`. |
+| `shingles` | Call `tokenize`, then make a set of neighboring groups of `k` words. With `k=2` these are word pairs. Raise `ValueError` when `k` is below 1. |
 | `jaccard` | Shared items divided by all distinct items. Two empty sets score 0. |
 
 Try one comparison by hand first.
@@ -108,8 +106,15 @@ or 0.75.
 
 ## Step 6. Check your answers
 
-Run **Restart Kernel and Run All Cells…** again. Four articles make six
-comparisons. Look for both **PASS** lines and these scores.
+Run **Restart Kernel and Run All Cells…** again. If section 4 says
+**INCOMPLETE**, look at the function name. In this example
+the student split on spaces, so a comma, a number and an exclamation mark
+survived. Compare `Expected` with `Yours gave`, then fix section 3.
+
+![Section 4 compares the expected four words with a result that kept punctuation and 12.](images/week-11-incomplete.png)
+
+Run all cells after each edit. Four articles make six comparisons. Look for
+both **PASS** lines and these scores.
 
 ```text
 PASS: small function checks. Now inspect the article results.
@@ -162,8 +167,8 @@ uv venv --allow-existing --seed .venv
 | `py` is not recognized on Windows | Install Python from [python.org](https://www.python.org/downloads/), open a new PowerShell window and repeat Step 2. |
 | No browser tab opens | Copy the `http://localhost` address from the terminal into your browser. Click `student.ipynb` if you see a file list. |
 | `Open the notebook inside your cloned big_data repository` | Stop Jupyter and open the copy inside `big_data` with Step 3. |
-| **INCOMPLETE** after you wrote code | At least one function still returns `None`. Finish all three and run all cells again. |
-| `AssertionError` | A function returned a wrong answer. The arrow marks the check that failed. Fix that function and run all cells again. |
+| **INCOMPLETE** after you wrote code | Section 4 names the function to fix. If it returned nothing, make sure it uses `return` to send back its answer. |
+| A red error below your function | Python stopped inside your code. Read the last line first, then the arrow that points to your line. |
 | A dataset other than `synthetic-dogs-v1` | This copy has saved settings from Part 2. Follow [Go back to the practice articles](02-shared-data.md#go-back-to-the-practice-articles). |
 
 ---

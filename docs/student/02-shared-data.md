@@ -138,8 +138,8 @@ print(sorted(shingles(left["text"]) & shingles(right["text"]))[:10])
 The last line shows up to ten shared word pairs. Remove the scratch cell
 when you finish unless your instructor asks to see it.
 
-Keep your **Practice** answers. In section 7, add a heading with the assigned
-dataset ID. Under it, answer your instructor's question and include the
+Keep your **Practice** answers. In section 7, replace **Assigned collection**
+with the dataset ID. Under it, answer your instructor's question and include the
 requested scores. Follow the [save and submission steps](README.md#step-7-explain-save-and-stop).
 Subsequent runs check and reuse your saved copy without contacting the library.
 

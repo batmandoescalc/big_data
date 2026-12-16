@@ -65,7 +65,7 @@ a previous download cannot hide a connection problem.
 
 For [chess openings](../../week-11/README.md#shared-chess-openings-example),
 expect **183 articles and 1,481,971 bytes**. The four practice records mean
-the assignment has not loaded. `INCOMPLETE` means a function is still blank.
+the assignment has not loaded. `INCOMPLETE` means a function is blank or needs a fix.
 
 Run the [worked example](../../week-11/notebooks/instructor-key.ipynb)
 yourself with those settings and your own login. Check which pairs fit your

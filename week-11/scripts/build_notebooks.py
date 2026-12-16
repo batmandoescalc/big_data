@@ -76,24 +76,40 @@ def jaccard(left, right):
     return len(left & right) / len(union) if union else 0.0
 '''
 
-CHECKS = '''IMPLEMENTED = (tokenize("Red dogs!") is not None
-               and shingles("red dogs chase") is not None
-               and jaccard({1}, {1}) is not None)
-if not IMPLEMENTED:
-    print("INCOMPLETE: implement the three functions above, then rerun this cell.")
+CHECKS = '''checks = [
+    (tokenize, ("A red DOG, 12 balls!",), ["a", "red", "dog", "balls"]),
+    (tokenize, ("Don't visit Café 24!",), ["don", "t", "visit", "caf"]),
+    (shingles, ("A red DOG!",), {("a", "red"), ("red", "dog")}),
+    (shingles, ("A red DOG!", 3), {("a", "red", "dog")}),
+    (shingles, ("red red red",), {("red", "red")}),
+    (shingles, ("red",), set()),
+    (jaccard, ({1, 2}, {2, 3}), 1 / 3),
+    (jaccard, (set(), set()), 0.0),
+]
+IMPLEMENTED = False
+for function, inputs, expected in checks:
+    call = f"{function.__name__}({', '.join(map(repr, inputs))})"
+    answer = function(*inputs)
+    if answer is None:
+        print(f"INCOMPLETE: {function.__name__} returned nothing yet. Finish it in section 3, then run all cells again.")
+        break
+    if answer != expected:
+        print(f"INCOMPLETE: {function.__name__} needs a fix in section 3. Run all cells after editing.")
+        print("  We ran     ", call)
+        print("  Expected   ", expected)
+        print("  Yours gave ", answer)
+        break
 else:
-    assert tokenize("Red DOGS, 12 balls!") == ["red", "dogs", "balls"]
-    assert shingles("red dogs chase") == {("red", "dogs"), ("dogs", "chase")}
-    assert shingles("red") == set()
-    assert jaccard({1, 2}, {2, 3}) == 1 / 3
-    assert jaccard(set(), set()) == 0.0
-    try:
-        shingles("red dogs", 0)
-    except ValueError:
-        pass
+    for k in (0, -1):
+        try:
+            shingles("red dogs", k)
+        except ValueError:
+            continue
+        print(f"INCOMPLETE: shingles must raise ValueError for k={k}.")
+        break
     else:
-        raise AssertionError("k=0 must raise ValueError")
-    print("PASS: small function checks. Now inspect the article results.")
+        IMPLEMENTED = True
+        print("PASS: small function checks. Now inspect the article results.")
 '''
 
 ANALYTICS = '''pairs = None
@@ -171,10 +187,14 @@ student's home is not a shared course dataset. The default limit is 64 MiB.
 '''), cell("code", DOWNLOAD),
                  cell("markdown", '''## 3. Your functions
 
-Implement `tokenize`, `shingles` and `jaccard`. Word 2-shingles are overlapping
-pairs of tokens. For example, `red dogs chase` gives `(red, dogs)` and
-`(dogs, chase)`. Jaccard divides the number of shared shingles by the number
-of distinct shingles in either article. Use the stated empty-set convention.
+Implement `tokenize`, `shingles` and `jaccard`. For this exercise, lowercase
+the text and keep runs of the letters a through z. A digit, apostrophe or
+accented letter ends a word. For example, `Café` becomes `caf`.
+
+Use those same words for shingles. With k = 2, `red dogs chase` gives
+`(red, dogs)` and `(dogs, chase)`. Jaccard divides the number of shared
+shingles by the number of distinct shingles in either article. Two empty
+sets score zero in this exercise.
 '''), cell("code", SOLUTION if instructor else STUDENT, tags=["solution" if instructor else "exercise"]),
                  cell("markdown", "## 4. Check the small cases"), cell("code", CHECKS),
                  cell("markdown", '''## 5. Compare a bounded local sample
@@ -199,7 +219,14 @@ same word groups to count the pairs that shortcut missed.
 - Why do comparisons grow so quickly? Where could MinHash and LSH help?
 - For a real topic, inspect a few titles. Do they fit the topic? Explain the limits of your sample.
 
-**Your explanation and selected scores** · _Write here._
+### Practice
+
+_Write your explanation and three example scores here._
+
+### Assigned collection
+
+_If assigned, replace this heading with the dataset ID. Add your answer and
+the requested scores here. Keep your practice answers above._
 
 Save your functions, explanation and small results in the notebook. Clear cell
 outputs before sharing it. Keep connection settings and downloaded data private.
