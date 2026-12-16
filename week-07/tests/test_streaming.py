@@ -1,6 +1,9 @@
 """Streaming sketches stay bounded and give defensible estimates on known streams."""
 
 from pathlib import Path
+import os
+import shutil
+import tempfile
 import math
 import sys
 import json
@@ -146,11 +149,46 @@ class HadoopFMTests(unittest.TestCase):
                                  capture_output=True, check=True)
         self.assertEqual(reducer.stdout, "0\t5\n1\t3\n")
 
-    def test_hadoop_launcher_refuses_existing_output(self):
-        launcher = (self.HADOOP / "run-fm-hadoop.sh").read_text(encoding="utf-8")
-        self.assertIn("Refusing to overwrite existing HDFS output", launcher)
-        self.assertIn("yarn.app.mapreduce.am.staging-dir", launcher)
-        self.assertIn("HDFS_STAGING_DIR must be an absolute HDFS path", launcher)
+    def test_missing_user_rejects_partition_without_partial_output(self):
+        result = subprocess.run([sys.executable, str(self.HADOOP / "fm_mapper.py")],
+                                input='{"user_id":"a"}\n{}\n', text=True, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("partition line 2", result.stderr)
+        self.assertEqual(result.stdout, "")
+
+    def test_launcher_checks_dependencies_and_ships_a_working_task(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            scripts = shutil.copytree(self.HADOOP, root / "hadoop-scripts")
+            for name, body in (("hdfs", 'test "$*" = "dfs -test -e existing"'),
+                               ("hadoop", 'printf "%s\\n" "$@" > args')):
+                stub = root / name
+                stub.write_text("#!/bin/sh\n" + body + "\n")
+                stub.chmod(0o755)
+            env = dict(os.environ, PATH=folder + os.pathsep + os.environ["PATH"],
+                       HADOOP_HOME=folder, HDFS_STAGING_DIR="/user/test/.staging")
+
+            def launch(output):
+                return subprocess.run(["bash", str(scripts / "run-fm-hadoop.sh"), "input", output, "4"],
+                                      cwd=root, env=env, capture_output=True, text=True)
+
+            self.assertEqual(launch("new").returncode, 2)
+            shutil.copy(SCRIPTS / "streaming.py", root)
+            self.assertEqual(launch("existing").returncode, 1)
+            self.assertFalse((root / "args").exists())
+            self.assertEqual(launch("new").returncode, 0)
+            args = (root / "args").read_text().splitlines()
+            self.assertIn("yarn.app.mapreduce.am.staging-dir=/user/test/.staging", args)
+            task = root / "task"
+            task.mkdir()
+            for path in args[args.index("-files") + 1].split(","):
+                shutil.copy(path, task)
+            payload = '{"user_id":"a"}\n'
+            for option in ("-mapper", "-reducer"):
+                command = args[args.index(option) + 1].split()
+                payload = subprocess.run(command, input=payload, cwd=task, text=True,
+                                         capture_output=True, check=True, env=dict(env, PYTHONPATH="")).stdout
+            self.assertEqual(len(payload.splitlines()), 4)
 
 
 class RepeatedBenchmarkTests(unittest.TestCase):

@@ -162,8 +162,12 @@ not preserve. FM therefore demonstrates the Chapter 4-to-Hadoop connection
 with the fewest unrelated complications; it was not selected because it is
 universally the best streaming algorithm.
 
-On an authorized controller, after copying only the three Hadoop scripts to a
-temporary task directory, use a unique HDFS output directory:
+On an authorized controller, copy `week-07/scripts/streaming.py` and the
+whole `week-07/scripts/hadoop/` directory into a fresh directory, keeping
+`streaming.py` beside `hadoop/`. Enter `hadoop/` and run the health checks
+below before submitting. Replace USER and the timestamp with your own HDFS
+account and a fresh output name. The mapper fails on missing user IDs so
+incomplete data cannot silently become a successful estimate.
 
 ```bash
 HDFS_STAGING_DIR=/user/USER/.staging \
@@ -193,6 +197,20 @@ create `/user/<student>`, make that student its owner with mode `700`, and then
 run every upload and job as the ordinary student account. It did not disable
 HDFS permissions, modify a shared dataset, or give later jobs the service
 account's identity.
+
+For an **authorized HDFS administrator only**, the one-time setup below
+assumes the account is verified and its home is absent. Stop on any error.
+Never change ownership or permissions on an existing home.
+
+```bash
+STUDENT='<verified-student-account>'
+sudo -u hadoop hdfs dfs -mkdir "/user/$STUDENT" &&
+  sudo -u hadoop hdfs dfs -chmod 700 "/user/$STUDENT" &&
+  sudo -u hadoop hdfs dfs -chown "$STUDENT" "/user/$STUDENT"
+```
+
+As the ordinary student, verify access with `hdfs dfs -test -w "/user/$(id -un)"`.
+A nonzero exit means stop and ask the administrator.
 
 The live validation then processed 10,000 events from three HDFS input files
 with replication two. YARN launched three data-local mappers and one reducer.

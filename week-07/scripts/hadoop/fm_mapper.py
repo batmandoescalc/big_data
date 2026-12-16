@@ -24,11 +24,17 @@ def main():
     """
     registers = int(sys.argv[1]) if len(sys.argv) > 1 else 128
     sketch = FlajoletMartin(registers)
-    for line in sys.stdin:
+    for number, line in enumerate(sys.stdin, 1):
         if line.strip():
             # add() hashes this user independently for each register, counts
             # the trailing zero bits, and retains each partition-local max.
-            sketch.add(json.loads(line)["user_id"])
+            try:
+                user = json.loads(line)["user_id"]
+            except (ValueError, KeyError, TypeError):
+                sys.exit(f"Invalid event at partition line {number}: expected JSON with user_id")
+            if user is None:
+                sys.exit(f"Missing user_id at partition line {number}")
+            sketch.add(user)
     # Emit one compact summary record per register, not one record per event.
     for index, value in enumerate(sketch.registers):
         print(f"{index}\t{value}")
