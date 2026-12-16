@@ -1,10 +1,9 @@
-No. No ready-made connector selects by category, gives clean text, pins revisions, and runs on the class VMs as they are.
-
 # Week 10: Connector Check for Wikipedia Text by Topic
 
-This note checks issue #30 box 1, "Investigate Wikipedia tools/APIs or dumps".
-It covers ready-made tools that might replace part of our own builder,
-`week-10/scripts/wiki_topic_dataset.py`. The raw routes (Action API, REST,
+None of the tools reviewed met all four requirements of category selection,
+plain text, pinned revisions and compatibility with the existing class VMs.
+
+The raw routes (Action API, REST,
 Enterprise, PetScan, XML dumps, Wikidata SPARQL, Hugging Face) are already
 covered in [acquisition-options.md](acquisition-options.md) and are only
 cited here. Every fact below was read from the tool's own page or PyPI

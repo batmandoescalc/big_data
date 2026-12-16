@@ -1,40 +1,49 @@
 # Cluster pilot: one dataset from manifest to Hadoop
 
 One student, one dataset (volcanoes, 3,406 articles), one job at a time, on the
-Hadoop controller. In the real assignment students write the shingling, MinHash
-and LSH functions; this pilot uses the Week 4 ones.
+Hadoop controller. This optional instructor run uses Week 4 reference code.
 
 ## Run it
 
-From a checkout on the laptop, check the cluster. This also puts the scripts in
-`~/week10` on the controller.
+Use an authorized account on the university network. From the laptop checkout,
+replace the placeholder with your controller SSH alias. The wrapper refreshes
+`~/week10-grader` and copies missing files into `~/week10`. If the latter
+already exists, check for older scripts before continuing. The wrapper keeps
+existing student edits.
 
 ```bash
+export PILOT_HOST=YOUR_CONTROLLER_ALIAS
 bash week-10/scripts/hadoop/run-pilot.sh 2
 ```
 
-Then log in to the controller and run the pilot:
+Proceed only on a passing health check. Review any replication warnings.
+The controller needs HTTPS access to Wikipedia for the first rebuild.
 
 ```bash
+ssh "$PILOT_HOST"
+source /etc/profile.d/hadoop.sh
 cd ~/week10
 python3 week-10/scripts/hadoop/assignment.py
 ```
 
-| Step | What it does | Passes when |
+| Assignment step | Grader argument | Expected result |
 | --- | --- | --- |
-| 1 | Checks that no other job is running | None is |
-| 2 | Rebuilds the dataset from its manifest, about 7 minutes | SHA-256 equals the manifest's |
-| 3 | Copies it to your own HDFS home | The copy read back is identical |
-| 4 | Counts the articles with Hadoop | 3,406 |
-| 5 | Finds near-duplicate articles with MinHash and LSH | The same 365 pairs as the laptop |
+| 1. Check availability | 2 | Three workers, idle YARN and passing HDFS checks |
+| 2. Rebuild locally on the controller | 3 | SHA-256 matches the Git manifest |
+| 3. Copy to private HDFS home | 4 | Both files match after readback |
+| 4. Count articles | 5 | 3,406 lines |
+| 5. Generate LSH candidates | 5 | Same 365 distinct pairs as the laptop |
+| Inspect files after the run | 6 | HDFS and home usage listed |
 
-It prints each command before running it and stops at the first failure. Run it
-again to continue. It never overwrites or deletes anything.
+The assignment verifies existing input copies and uses fresh job paths.
+It stores local data in `~/week10/data/week-10/` and HDFS input in
+`week-10/volcanoes` relative to your HDFS home. After the run, exit SSH and
+check the results from the same laptop shell. The grader reads the latest
+successful job outputs and saves a log under `.local/week-10/runs/`.
 
-## Grade it
-
-`run-pilot.sh` with `3`, `4`, `5` or `6` checks a step's result from the laptop,
-read only, and saves the log there.
+```bash
+bash week-10/scripts/hadoop/run-pilot.sh 3 4 5 6
+```
 
 ## Results
 
@@ -43,8 +52,8 @@ Measured on the university cluster on 2026-12-03, one run each.
 | Step | Result |
 | --- | --- |
 | Preflight | 4 of 4 checks pass: Python 3.9.25, HTTPS to Wikipedia, free disk, trial SHA-256 |
-| Cluster check | 3 workers, no other job, 2.90 TB free, 0 missing and 0 corrupt blocks, 80 under-replicated |
-| Rebuild | SHA-256 `051d668567be`, the same as the laptop; 69 requests, 416 s |
+| Cluster check | 3 workers, no other job, 2.90 TiB free, 0 missing and 0 corrupt blocks, 80 under-replicated |
+| Rebuild | SHA-256 prefix `051d668567be`, the same as the laptop; 69 requests, 416 s |
 | HDFS copy | Read back identical to the manifest |
 | Line count | 3,406 articles; 2 map tasks, 1 reduce task |
 | MinHash/LSH | 365 pairs, identical to the laptop; 2 map tasks, 3 reduce tasks, 85,150 band keys shuffled |
@@ -60,7 +69,7 @@ covers `/datasets` and `/results` fully, and only part of `/tmp` and `/user`.
 ## The shared folder
 
 On 2026-12-10 the three datasets were published to a shared, read-only folder
-in HDFS. Any account on the cluster can read them. Only `hadoop` can change them.
+in HDFS. Ordinary accounts have read access. The owner is `hadoop`.
 
 ```text
 /datasets/wikipedia-topics/
@@ -79,10 +88,10 @@ with the first 12 characters of the SHA-256 of `articles.jsonl`.
 | A made-up student in no group reads volcanoes and gets the same SHA-256 | Pass |
 | That student tries to add a file, rename, and append | Pass. All five attempts: permission denied |
 | An independent checker repeated the read and the fingerprints with its own made-up name | Pass |
-| The Week 11 notebook loader (#35) downloads volcanoes and accepts it | Pass, 4.4 s |
+| The Week 11 notebook loader downloads volcanoes and accepts it | Pass, 4.4 s |
 | Machine learning rebuilt on the controller from its manifest | Pass. 42 requests, 251 s |
 | Chess openings rebuilt from its manifest in Git | Pass. 4 requests, 22 s |
-| Chess openings read by a second real account | Not done. Left for a teammate |
+| Chess openings read by a second real account | [Pass on December 13](../../week-11/README.md#shared-chess-openings-example) |
 
 How it was done: `publish-to-shelf.sh` runs a health check, refuses a target
 that exists, copies into a side folder, checks the SHA-256 and size there, and
@@ -101,10 +110,6 @@ Decisions:
   permissions. It also means read-only stops accidents, not a determined user.
 - **No delete attempt.** Delete needs the same WRITE permission that the add
   and rename attempts show is denied.
-
-Left behind, on purpose: the source copies in the student's HDFS home
-(`week-10/machine-learning`, `week-10/chess-openings`, `week-10/volcanoes`) and
-51 MB in the controller home. Nothing was deleted or overwritten.
 
 ## How accurate are the 365 pairs?
 
@@ -128,15 +133,10 @@ for all articles: mostly short stubs, such as "Ridge Cone" and "Moraine Cone"
 (0.96). Only 2 pairs reach 0.8, and one of them is two short lists with 7 and
 8 shingles.
 
-## Left on the cluster
+## Storage and limits
 
-The pilot and the shared-folder run left about 36 MB in the student's HDFS
-home `week-10/` and 34.1 MB in `/datasets/wikipedia-topics/` (68.1 MB with
-replication), plus the controller-home files named above and about 68 MB from
-the pilot. Nothing was deleted.
-
-## Not covered
-
-- The toy fixture and the student starter code proposed in #31.
-- A read of the shared folder by a second real account, and several students at once.
-- Pair accuracy on the other two topics.
+The six shared files in the [publication log](shelf-run-log.txt) total
+35,705,919 bytes including manifests, or 35.7 MB (34.1 MiB).
+Replication factor two gives 71.4 MB (68.1 MiB) of file data.
+Private source copies and job outputs are separate. The pilot did not
+measure several simultaneous students or pair accuracy on the other topics.
