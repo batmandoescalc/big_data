@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from urllib.parse import unquote, urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -98,21 +99,39 @@ def mark(ok):
 def run_weeks():
     """Run each week-*/tests suite and return (title, records) per week."""
     weeks = []
-    for suite in sorted(ROOT.glob("week-*/tests")):
+    suites = sorted(ROOT.glob("week-*/tests"))
+    if (ROOT / "scripts/tests").is_dir():
+        suites.append(ROOT / "scripts/tests")
+    for suite in suites:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "result.json"
-            subprocess.run(
+            child = subprocess.run(
                 [sys.executable, __file__, "--suite", str(suite), str(out)],
                 cwd=ROOT, stdout=subprocess.DEVNULL, check=False,
             )
-            if out.exists():
+            if child.returncode == 0 and out.exists():
                 records = json.loads(out.read_text())
             else:
                 records = [{"group": "Loading", "about": "The tests could start at all.",
                             "test": "test_suite_ran", "status": "fail",
                             "detail": "The test process stopped before reporting."}]
-        weeks.append((week_title(suite.parent), records))
+        title = "Repository checks" if suite.parent.name == "scripts" else week_title(suite.parent)
+        weeks.append((title, records))
     return weeks
+
+
+def broken_links(root, paths):
+    """Yield missing local targets of inline Markdown links and images."""
+    for name in paths:
+        page = root / name
+        for line_no, line in enumerate(page.read_text(encoding="utf-8").splitlines(), 1):
+            for link in re.findall(r"\]\(([^\s)]+)", line):
+                url = urlsplit(link)
+                if url.scheme or url.netloc or not url.path:
+                    continue
+                target = (page.parent / unquote(url.path)).resolve()
+                if not target.is_relative_to(root.resolve()) or not target.exists():
+                    yield f"{name}:{line_no}: {link}"
 
 
 def check_shell_syntax():
@@ -133,24 +152,32 @@ def build_report(weeks, shell):
     ran = [r for r in records if r["status"] != "skip"]
     failed = [r for r in ran if r["status"] == "fail"]
     shell_failed = [s for s in shell if not s[1]]
-    green = not failed and not shell_failed
+    empty = [title for title, week in weeks if not week]
+    green = bool(ran) and not empty and not failed and not shell_failed
 
     lines = []
     if green:
         lines += [f"# Test report: GREEN {mark(True)}", "",
                   f"All {len(ran)} tests and all {len(shell)} shell-script checks "
-                  "passed. Nothing these checks look at is broken."]
+                  "passed."]
     else:
         broken = []
+        if not ran:
+            broken.append("test discovery (no tests ran)")
+        if empty:
+            broken.append("empty suites (" + ", ".join(empty) + ")")
         if failed:
             broken.append(f"{len(failed)} of {len(ran)} tests")
         if shell_failed:
             broken.append(f"{len(shell_failed)} of {len(shell)} shell-script checks")
         lines += [f"# Test report: RED {mark(False)}", "",
                   f"{' and '.join(broken)} failed. Do not merge until they are "
-                  "fixed. The failing checks are marked below."]
+                  "fixed."]
 
     for title, week in weeks:
+        if not week:
+            lines += ["", f"## {title}: no tests discovered {mark(False)}"]
+            continue
         week_ran = [r for r in week if r["status"] != "skip"]
         week_ok = sum(r["status"] == "pass" for r in week_ran)
         lines += ["", f"## {title}: {week_ok} of {len(week_ran)} passed "
