@@ -4,6 +4,7 @@ import grp
 import pwd
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -11,6 +12,14 @@ import unittest
 SCRIPT = Path(__file__).resolve().parents[1] / "hadoop-poc-rhel9.sh"
 HELPERS = SCRIPT.read_text().split("# ---------- script begins ----------")[0]
 STORAGE_COMMANDS = r'''
+# The RHEL installer uses GNU realpath. BSD realpath lacks -m, which
+# resolves symlinks even when the final directory does not yet exist.
+if ! realpath -m / >/dev/null 2>&1; then
+  realpath() {
+    [[ "$1" == -m ]] || return 1
+    "$TEST_PYTHON" -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$2"
+  }
+fi
 mountpoint() { [[ "${TEST_MOUNTED:-yes}" == yes ]]; }
 findmnt() {
   case "$3" in
@@ -35,12 +44,12 @@ class InstallerGuards(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="hadoop-guards-")
         self.addCleanup(self.tmp.cleanup)
-        self.mount = Path(self.tmp.name) / "data"
+        self.mount = Path(self.tmp.name).resolve() / "data"
         self.mount.mkdir()
         self.base = self.mount / "hadoop"
 
     def storage(self, **settings):
-        env = dict(os.environ, DATA_MOUNT=str(self.mount), DATA_BASE=str(self.base))
+        env = dict(os.environ, TEST_PYTHON=sys.executable, DATA_MOUNT=str(self.mount), DATA_BASE=str(self.base))
         env.update(settings)
         return subprocess.run(
             ["bash", "-c", HELPERS + STORAGE_COMMANDS],
@@ -79,6 +88,26 @@ class InstallerGuards(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Existing data", result.stderr)
         self.assertEqual(metadata.read_text(), "existing cluster metadata")
+
+    def test_invalid_paths_are_rejected(self):
+        for key, path, message in (
+            ("DATA_MOUNT", "/", "Invalid data mount"),
+            ("DATA_MOUNT", str(self.mount) + " space", "Invalid data mount"),
+            ("DATA_BASE", str(self.base) + ".old", "Invalid data directory"),
+            ("DATA_MOUNT", str(self.mount) + "/", "canonical data mount"),
+            ("DATA_BASE", str(self.mount) + "//hadoop", "canonical data directory"),
+        ):
+            with self.subTest(path=path):
+                result = self.storage(**{key: path})
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+
+    def test_symlink_mount_is_rejected(self):
+        alias = self.mount.parent / "alias"
+        alias.symlink_to(self.mount, target_is_directory=True)
+        result = self.storage(DATA_MOUNT=str(alias), DATA_BASE=str(alias / "hadoop"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("canonical data mount", result.stderr)
 
     def test_path_outside_data_disk_is_rejected(self):
         result = self.storage(DATA_BASE=str(self.mount.parent / "elsewhere"))
