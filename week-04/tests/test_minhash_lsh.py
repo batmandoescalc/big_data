@@ -137,6 +137,25 @@ class BandingTests(unittest.TestCase):
         self.assertEqual(lsh.candidates({"X": [1, 1, 2, 2], "Y": [2, 2, 1, 1]}, 2, 2), set())
 
 
+class ExperimentTests(unittest.TestCase):
+    """Invalid settings and missing transcripts leave the output path free for a retry."""
+
+    def test_invalid_run_does_not_reserve_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "run"
+            for final, message in (("7,25,4", "--final"), ("3,1,100", "--final"),
+                                   ("bad", "--final"), ("3,25,4", "missing")):
+                with self.subTest(final=final):
+                    result = subprocess.run(
+                        [sys.executable, str(SCRIPTS / "find_similar.py"), "--text-dir", tmp,
+                         "--output-dir", str(output), "--final", final],
+                        text=True, capture_output=True,
+                    )
+                    self.assertEqual(result.returncode, 2)
+                    self.assertIn(message, result.stderr)
+                    self.assertFalse(output.exists())
+
+
 class HadoopTests(unittest.TestCase):
     """The Hadoop version of LSH finds exactly the same pairs as the local version."""
 
@@ -151,9 +170,10 @@ class HadoopTests(unittest.TestCase):
         return run(HADOOP / "dedupe_reducer.py", "".join(sorted(pairs.splitlines(keepends=True))))
 
     def test_hadoop_matches_local_banding_for_any_value_order(self):
+        expected = "".join(f"{a}\t{b}\t1\n" for a, b in sorted(lsh.candidates(BandingTests.toy, 2, 2)))
         for seed in range(6):
             with self.subTest(seed=seed):
-                self.assertEqual(self.pipeline(seed), "A\tB\t1\nA\tC\t1\n")
+                self.assertEqual(self.pipeline(seed), expected)
 
     def test_reducer_orders_pairs_when_values_arrive_reversed(self):
         out = run(HADOOP / "lsh_reducer.py", "0:x\tC\n0:x\tA\n0:x\tB\n1:y\tD\n")
@@ -173,6 +193,11 @@ class HadoopTests(unittest.TestCase):
         # its own cache directory. The first cluster run failed on this layout.
         launcher = (HADOOP / "run-hadoop.sh").read_text()
         self.assertIn("-cmdenv PYTHONPATH=.", launcher)
+        files = launcher.split("-files \"", 1)[1].split('"', 1)[0]
+        sources = files.replace("$week_dir", str(SCRIPTS.parent)).replace("$script_dir", str(HADOOP))
+        self.assertEqual(set(map(Path, sources.split(","))), {
+            SCRIPTS / "lsh.py", HADOOP / "lsh_mapper.py", HADOOP / "lsh_reducer.py",
+        })
         with tempfile.TemporaryDirectory() as tmp:
             task = Path(tmp, "task")
             task.mkdir()

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Run on the controller as hadoop, with lsh.py and this directory's scripts
-# copied alongside. Never overwrites HDFS input or output.
+# Run on the controller from a checkout containing week-04 and common/.
+# Never overwrites HDFS input or output.
 set -euo pipefail
 if [[ $# -ne 4 || "$1" != /* || "$2" != /* ]]; then
   echo "Usage: bash $0 /hdfs/signatures.tsv /new/hdfs/output-base BANDS ROWS" >&2
@@ -10,7 +10,7 @@ input=$1
 base=$2
 bands=$3
 rows=$4
-[[ "$bands" =~ ^[0-9]+$ && "$rows" =~ ^[0-9]+$ ]] || { echo "BANDS and ROWS must be integers" >&2; exit 2; }
+[[ "$bands" =~ ^[1-9][0-9]*$ && "$rows" =~ ^[1-9][0-9]*$ ]] || { echo "BANDS and ROWS must be positive integers" >&2; exit 2; }
 # shellcheck disable=SC1091
 source /etc/profile.d/hadoop.sh
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -48,9 +48,10 @@ total_start=$(date +%s%N)
 # the mapper; PYTHONPATH=. makes the task directory importable.
 timed lsh-banding-job hadoop jar "${jars[0]}" \
   -D mapreduce.framework.name=yarn \
+  -D yarn.app.mapreduce.am.staging-dir="/user/$USER/.staging" \
   -D mapreduce.job.name=apollo11-lsh-banding \
   -D mapreduce.job.reduces=3 \
-  -files "$script_dir/lsh.py,$script_dir/lsh_mapper.py,$script_dir/lsh_reducer.py" \
+  -files "$week_dir/scripts/lsh.py,$script_dir/lsh_mapper.py,$script_dir/lsh_reducer.py" \
   -input "$input" \
   -output "$buckets" \
   -mapper "python3 lsh_mapper.py $bands $rows" \
@@ -64,6 +65,7 @@ hdfs dfs -test -e "$buckets/_SUCCESS"
 # with the default one-field key, copies of a pair could arrive apart.
 timed dedupe-job hadoop jar "${jars[0]}" \
   -D mapreduce.framework.name=yarn \
+  -D yarn.app.mapreduce.am.staging-dir="/user/$USER/.staging" \
   -D mapreduce.job.name=apollo11-lsh-dedupe \
   -D stream.num.map.output.key.fields=2 \
   -D mapreduce.job.reduces=1 \
