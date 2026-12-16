@@ -61,22 +61,43 @@ and SHA-256. The dataset ID ends with the first 12 hex digits of the hash.
 - **Shared input.** Verify the shared version and send its [settings and fingerprint](../docs/instructor/02-verify.md).
   The [Week 11 access guide](../week-11/README.md) reads the two published
   files under `/datasets/wikipedia-topics/<dataset-id>/` over SSH.
-- **Online recovery.** Use the command below to rebuild the three saved
-  versions on your laptop. It reads Wikipedia and writes to
-  `data/week-10/restored/<dataset-id>/`. It does not publish to Hadoop.
+- **Local recovery.** [Recover the three collections](#recover-the-three-collections)
+  on your laptop. This leaves the shared library unchanged.
 - **Hadoop extension.** The [cluster pilot](docs/cluster-pilot.md) runs
   reference code with private HDFS input and fresh job outputs. Only
   volcanoes went through the full comparison. For graded work, assign
   separate questions or inputs since the implementations and answers are public.
 
-```bash
-# From the repository root with Bash, Python 3.9+ and internet access.
-bash week-10/scripts/restore-datasets.sh
+### Recover the three collections
 
-# Local accuracy check once the volcanoes file is available.
-python3 week-10/scripts/pair_accuracy.py \
-  data/week-10/restored/enwiki-volcanoes-051d668567be/articles.jsonl \
-  week-10/tests/fixtures/volcanoes-pairs.tsv
+Download the [spare copy (8.7 MB)](https://github.com/batmandoescalc/big_data/releases/download/week-10-collections-v1/week-10-collections.tar.xz).
+From the repository root on Linux or WSL, set `archive` to the downloaded file.
+On WSL, a Windows browser usually saves it in `/mnt/c/Users/YOUR_NAME/Downloads/`.
+These commands check its SHA-256 and extract only into a new folder.
+
+```bash
+archive="$HOME/Downloads/week-10-collections.tar.xz"
+printf '%s  %s\n' 'f09e5db31db136003c90c988c50515dfe77367ef30fc074f4a5eac5ac1b17980' "$archive" | sha256sum -c - &&
+  mkdir -p data/week-10 &&
+  mkdir data/week-10/restored &&
+  tar -xJf "$archive" -C data/week-10/restored
+```
+
+Look for `OK` and three `enwiki-…` folders in `data/week-10/restored/`.
+Each contains `articles.jsonl` and `manifest.json`. Keep the article titles
+and revision links for credit under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+- **`No such file` for the archive?** Check the path in `archive` first.
+- **`File exists` for `restored`?** Keep that folder. To check a collection,
+  run `python3 week-11/scripts/class_topic.py review` followed by its folder path.
+  For a fresh copy, change `restored` to `spare` in both lines above and
+  use that folder for the accuracy check below.
+
+**If the download fails or the checksum differs**, leave the archive unopened.
+Rebuild from Wikipedia with Bash, Python 3.9+ and internet access.
+
+```bash
+bash week-10/scripts/restore-datasets.sh
 ```
 
 During a long rebuild, `Read 50 of 183 revisions` shows progress. Look for
@@ -95,7 +116,18 @@ the failures after `NOT RESTORED` and exits with status 1.
   directly. This still skips completed collections.
 - If a revision is still unavailable, recover `articles.jsonl` and
   `manifest.json` together from a backup. A new category crawl can give
-  different articles. An approved off-VM backup location is still unconfirmed.
+  different articles. For new topics, arrange separate backup storage
+  outside the VMs with the administrator.
+
+### Check the volcanoes result
+
+Once the files are available, run the local accuracy check.
+
+```bash
+python3 week-10/scripts/pair_accuracy.py \
+  data/week-10/restored/enwiki-volcanoes-051d668567be/articles.jsonl \
+  week-10/tests/fixtures/volcanoes-pairs.tsv
+```
 
 For new topics, see [build commands and size estimates](docs/sample-results.md),
 [recovery evidence](docs/question-1-answer.md), [source options](docs/acquisition-options.md)

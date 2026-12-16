@@ -17,7 +17,7 @@ transcripts, Wikipedia and a Hadoop cluster with one controller and three worker
 How similar are these two sentences? Count the pairs of neighboring words
 they share. Divide by the number of different pairs across both sentences.
 
-![Park and Garden share six word pairs. The park and the garden are the two different endings. Six divided by eight gives a Jaccard similarity of 0.75.](docs/student/images/word-pairs.svg)
+![“Red dogs chase blue balls in the park” and the same sentence ending in “garden” share six word pairs. Only “the park” and “the garden” differ, so 6 of 8 match for a score of 0.75.](docs/student/images/word-pairs.svg)
 
 [Open the starter](week-11/notebooks/student.ipynb) to see the questions.
 [Run it on your computer](docs/student/README.md) to write the three functions.
