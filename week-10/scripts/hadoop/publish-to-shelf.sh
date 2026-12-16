@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Publish one Week 10 dataset to the shared read-only folder in HDFS.
 #
-# Usage, on the Hadoop controller, as a student with sudo:
+# On the controller, an authorized instructor or operator runs:
 #   bash publish-to-shelf.sh HDFS_SOURCE DATASET_ID ARTICLES_SHA256 ARTICLES_BYTES
 # HDFS_SOURCE is a folder under your own HDFS home that holds articles.jsonl
 # and manifest.json, for example week-10/volcanoes.

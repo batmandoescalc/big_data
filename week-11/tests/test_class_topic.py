@@ -1,0 +1,109 @@
+"""Run the instructor commands without Wikipedia, SSH or a cluster."""
+
+from contextlib import redirect_stdout
+import hashlib
+import io
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+WEEK = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(WEEK / "scripts"))
+import class_topic
+
+
+class ClassTopicTests(unittest.TestCase):
+    """Instructors can check a version and share matching settings without guessing sizes or hashes."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name) / "sample"
+        shutil.copytree(WEEK / "tests/fixtures/toy", self.folder)
+        self.recipe = self.folder / "manifest.json"
+        self.m = json.loads(self.recipe.read_text())
+        self.m.pop("fixture")
+        self.m["requested_bytes"] = 262144
+        self.digest = self.m["articles_sha256"]
+        self.name = "enwiki-synthetic-demo-" + self.digest[:12]
+        self.m["dataset_id"] = self.name
+        self.recipe.write_text(json.dumps(self.m))
+        commands = patch("subprocess.run")
+        self.run_command = commands.start()
+        self.addCleanup(commands.stop)
+
+    def invoke(self, action, path):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            class_topic.main([action, str(path)])
+        return output.getvalue()
+
+    def test_review_and_handoff_are_offline(self):
+        output = self.invoke("review", self.folder)
+        for value in (self.name, "Park", self.digest, "711", "4 articles"):
+            self.assertIn(value, output)
+        settings = json.loads(self.invoke("settings", self.recipe))
+        self.assertEqual(settings["REMOTE_DATASET"], "/datasets/wikipedia-topics/" + self.name)
+        self.assertEqual(settings["EXPECTED_SHA256"], self.digest)
+        self.run_command.assert_not_called()
+
+    def test_existing_chess_reproduces_student_settings(self):
+        recipe = next((WEEK.parent / "week-10/manifests").glob("enwiki-chess-openings-*.json"))
+        example = json.loads((WEEK / "docs/notebook-access.example.json").read_text())
+        self.assertEqual(json.loads(self.invoke("settings", recipe)), example)
+        self.run_command.assert_not_called()
+
+    def test_wrong_hash_unsafe_topic_or_damaged_articles_stop_before_staging(self):
+        for name in (self.name[:-1] + "0", "enwiki-../other-" + self.digest[:12], self.name):
+            with self.subTest(name=name):
+                self.m["dataset_id"] = name
+                self.recipe.write_text(json.dumps(self.m))
+                if name == self.name:
+                    (self.folder / "articles.jsonl").write_bytes(b"changed")
+                with self.assertRaises(SystemExit):
+                    self.invoke("publish", self.folder)
+                self.run_command.assert_not_called()
+
+    def test_collection_needs_two_articles_with_the_assigned_topic(self):
+        path = self.folder / "articles.jsonl"
+        rows = path.read_bytes().splitlines(keepends=True)
+        for raw in (rows[0], b"".join(rows).replace(b"synthetic-demo", b"other", 1)):
+            with self.subTest(size=len(raw)):
+                path.write_bytes(raw)
+                digest = hashlib.sha256(raw).hexdigest()
+                self.m.update(dataset_id="enwiki-synthetic-demo-" + digest[:12],
+                              actual_bytes=len(raw), articles_sha256=digest,
+                              article_count=len(raw.splitlines()))
+                self.recipe.write_text(json.dumps(self.m))
+                with self.assertRaisesRegex(SystemExit, "at least two|topic differs"):
+                    self.invoke("publish", self.folder)
+        self.run_command.assert_not_called()
+
+    @patch("builtins.input", return_value="")
+    def test_cancel_does_not_touch_hdfs(self, _):
+        with self.assertRaises(SystemExit):
+            self.invoke("publish", self.folder)
+        self.run_command.assert_not_called()
+
+    @patch("builtins.input", return_value="publish")
+    def test_publish_stages_both_files_and_uses_actual_bytes(self, _):
+        self.invoke("publish", self.folder)
+        stage = "topic-" + self.name
+        commands = [list(map(str, call.args[0])) for call in self.run_command.call_args_list]
+        self.assertEqual(commands[0], ["hdfs", "dfs", "-mkdir", stage])
+        self.assertEqual(commands[1], ["hdfs", "dfs", "-put", str(self.folder / "articles.jsonl"),
+                                       str(self.recipe), stage + "/"])
+        self.assertTrue(commands[2][1].endswith("/hadoop/publish-to-shelf.sh"))
+        self.assertEqual(commands[2][2:], [stage, self.name, self.digest, "711"])
+
+    @patch("builtins.input", return_value="publish")
+    def test_failed_stage_never_starts_publisher(self, _):
+        self.run_command.side_effect = subprocess.CalledProcessError(1, ["hdfs"])
+        with self.assertRaises(SystemExit):
+            self.invoke("publish", self.folder)
+        self.assertEqual(self.run_command.call_count, 1)
