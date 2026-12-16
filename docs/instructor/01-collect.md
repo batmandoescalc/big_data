@@ -2,9 +2,13 @@
 
 [Instructor guide](README.md) · [Next, verify student access](02-verify.md)
 
-Use the [controller terminal](README.md#connect-to-the-controller) in the
-`big_data` folder. Stop at any error. Reuse a published version if it already
-fits your lesson.
+Reuse a published version if it already fits your lesson. For a new topic,
+run these commands in the `big_data` folder on the
+[controller](README.md#connect-to-the-controller). Stop at any error.
+
+**Someone else publishes?** You can do Steps 2 and 3 on your own computer
+without a VM account. Open [a local copy](../student/README.md#step-1-get-a-fresh-copy)
+in Bash (on Windows, use WSL). You need Git, Python 3.9 or newer and internet access.
 
 ## Step 1. Check access
 
@@ -22,13 +26,6 @@ sudo -n -u hadoop bash -l -s <<<'whoami'
 
 Expect three `RUNNING` workers, your HDFS home, `Home is writable` and
 `hadoop`. If a check fails, stop and contact the VM administrator.
-
-**Someone else publishes?** You can still do Steps 2 and 3. Transfer
-`articles.jsonl` and `manifest.json` together through an approved private
-channel. Have the authorized operator use their own account, check Step 1,
-set `out` to the folder containing both files and repeat Step 3. Compare
-the ID, count, bytes and full fingerprint with yours before they run Step 4.
-Never share keys or passwords.
 
 ## Step 2. Choose a category
 
@@ -74,6 +71,8 @@ The [review command](../../week-11/scripts/class_topic.py) runs the same
 file checks as the student notebook. It makes no cluster changes.
 
 Open `less "$out/articles.jsonl"` to sample the text. Press **q** to exit.
+Removing tables and formulas can leave gaps in sentences. Check that the
+remaining text still works for your question.
 If the results miss the lesson, adjust the category, depth or size and
 repeat Step 2 in a fresh folder. You need at least two articles.
 
@@ -82,6 +81,12 @@ Keep both files together in approved backup storage outside the VMs.
 revisions, counts and fingerprint. Retain titles, revision links and CC BY-SA
 attribution. A [rebuild](../../week-10/README.md#optional-instructor-runs)
 depends on the original revisions still being available.
+
+**If someone else publishes**, transfer both files together through an
+approved private channel. Have the operator use their own account, check
+Step 1, set `out` to the folder containing both files and repeat Step 3.
+Compare the ID, count, bytes and full fingerprint with yours before they
+run Step 4. Never share keys or passwords.
 
 ## Step 4. Publish the reviewed version
 
