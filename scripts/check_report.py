@@ -150,6 +150,7 @@ def build_report(weeks, shell):
     """Return the Markdown report and whether everything passed."""
     records = [r for _, week in weeks for r in week]
     ran = [r for r in records if r["status"] != "skip"]
+    skipped = len(records) - len(ran)
     failed = [r for r in ran if r["status"] == "fail"]
     shell_failed = [s for s in shell if not s[1]]
     empty = [title for title, week in weeks if not week]
@@ -174,6 +175,9 @@ def build_report(weeks, shell):
                   f"{' and '.join(broken)} failed. Do not merge until they are "
                   "fixed."]
 
+    if skipped:
+        lines += ["", f"{skipped} of {len(records)} tests skipped. See reasons below."]
+
     for title, week in weeks:
         if not week:
             lines += ["", f"## {title}: no tests discovered {mark(False)}"]
@@ -188,7 +192,8 @@ def build_report(weeks, shell):
         for group in groups.values():
             group_ran = [r for r in group if r["status"] != "skip"]
             group_ok = sum(r["status"] == "pass" for r in group_ran)
-            lines.append(f"- {mark(group_ok == len(group_ran))} {group[0]['about']} "
+            indicator = mark(group_ok == len(group_ran)) if group_ran else "Skipped"
+            lines.append(f"- {indicator} {group[0]['about']} "
                          f"({group_ok} of {len(group_ran)})")
             for r in group:
                 if r["status"] == "fail":

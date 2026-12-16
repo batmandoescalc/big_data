@@ -1,5 +1,6 @@
 """Regression checks for the local verification command."""
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -30,6 +31,13 @@ class LocalChecks(unittest.TestCase):
     def test_no_suites(self):
         self.assertFalse(check_report.build_report([], [])[1])
 
+    def test_skipped_tests_are_reported_separately(self):
+        skip = dict(group="OS", about="Platform", status="skip", test="test_os", detail="Linux only")
+        report, ok = check_report.build_report([("sample", [skip])], [])
+        self.assertFalse(ok)
+        self.assertIn("1 of 1 tests skipped", report)
+        self.assertIn("Linux only", report)
+
     def test_relative_links(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -42,7 +50,6 @@ class LocalChecks(unittest.TestCase):
                              ["docs/index.md:1: lost.svg"])
 
     def test_tracked_reading_paths(self):
-        import subprocess
         root = check_report.ROOT
         pages = subprocess.check_output(
             ["git", "ls-files", "-z", "*.md"], cwd=root, text=True
