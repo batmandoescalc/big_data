@@ -1,0 +1,1332 @@
+{
+ "schema_version": 1,
+ "dataset_id": "enwiki-chess-openings-9f1e378bd7db",
+ "topic": "chess-openings",
+ "source": {
+  "endpoint": "https://en.wikipedia.org/w/api.php",
+  "wiki": "enwiki"
+ },
+ "selection": {
+  "category_seed": "Category:Chess openings",
+  "max_depth": 2,
+  "traversal": "breadth-first over subcategories; each category visited once",
+  "namespaces": [
+   0
+  ],
+  "exclusions": [
+   "redirects",
+   "disambiguation pages",
+   "pages with no text after normalization"
+  ],
+  "order": "category depth, then page_id ascending; first article seen wins",
+  "size_rule": "stop before the first record that would push articles.jsonl past requested_bytes",
+  "text": "pinned revision wikitext converted to plain text by wikitext_to_text()"
+ },
+ "generator": {
+  "version": "week-10/wiki_topic_dataset.py v1",
+  "git_commit": "6b408d95c39dc33ef57dfc1e6796e70a41baf941"
+ },
+ "requested_bytes": 5000000,
+ "actual_bytes": 1481971,
+ "article_count": 183,
+ "articles_sha256": "9f1e378bd7dbf5be2f7e981567479a672b249e6e13337d9259aa227453d71141",
+ "generated_at": "2026-12-09T23:20:27Z",
+ "build_stats": {
+  "redirects": 0,
+  "disambiguation": 1,
+  "empty": 0,
+  "categories_visited": 2,
+  "candidates_seen": 183,
+  "depth_reached": 1,
+  "target_reached": false,
+  "requests": 7,
+  "cache_hits": 0,
+  "retries": 0,
+  "bytes_received": 857119,
+  "wall_seconds": 36.2
+ },
+ "license": "Wikipedia text is CC BY-SA 4.0. Attribute each article by its title and source_url (the pinned revision, whose history lists the authors).",
+ "pages": [
+  {
+   "article_id": 51560,
+   "revision_id": 1377886597,
+   "title": "Latvian Gambit",
+   "depth": 0,
+   "record_sha256": "f536b4bf3ebe03b77017787b95ffddcf285163ba8163308ce13a91a96a4dc37e"
+  },
+  {
+   "article_id": 68402,
+   "revision_id": 1369406669,
+   "title": "Chess opening",
+   "depth": 0,
+   "record_sha256": "e6b9025dcfd09e79efdd1a0cbacfea3bffd1026f0f6f05f0602b86bfae820018"
+  },
+  {
+   "article_id": 100015,
+   "revision_id": 1345820158,
+   "title": "Irregular chess opening",
+   "depth": 0,
+   "record_sha256": "da2d39bc2015e5f13bb213b0dd8695d4dc1a8d64e13843b90b3991cf6c7bb7fe"
+  },
+  {
+   "article_id": 100017,
+   "revision_id": 1377932091,
+   "title": "Sokolsky Opening",
+   "depth": 0,
+   "record_sha256": "45602c0ec7beee3d91a16df70a9adb274cf0e7676c6e8a97b4d48535ceaf83b8"
+  },
+  {
+   "article_id": 173514,
+   "revision_id": 1389893236,
+   "title": "Gambit",
+   "depth": 0,
+   "record_sha256": "7e6745bdc39b65315e446075aa03d33ff4929bd074774632f3fc93051cfeb210"
+  },
+  {
+   "article_id": 203346,
+   "revision_id": 1389869987,
+   "title": "French Defence",
+   "depth": 0,
+   "record_sha256": "126c0bd453a3baf00f7415c324413d402fc9d13e3ab99f7e3b861954a1f26f33"
+  },
+  {
+   "article_id": 292933,
+   "revision_id": 1389873765,
+   "title": "Ruy Lopez",
+   "depth": 0,
+   "record_sha256": "21f87d6afdf76a4bf872843601cd36c2057761a21b9663cbd097d446be5f0d57"
+  },
+  {
+   "article_id": 306663,
+   "revision_id": 1382022682,
+   "title": "Nimzo-Indian Defence",
+   "depth": 0,
+   "record_sha256": "81bd74bb95b1fa21ec05977062993a811970be368a109121b8e9de014764b73d"
+  },
+  {
+   "article_id": 313798,
+   "revision_id": 1341932942,
+   "title": "Smith–Morra Gambit",
+   "depth": 0,
+   "record_sha256": "e6cab47888071af0eb3f0b195e5f733b3ac05d59b3ca36f6506acdfd8b3ce740"
+  },
+  {
+   "article_id": 337583,
+   "revision_id": 1381874139,
+   "title": "Evans Gambit",
+   "depth": 0,
+   "record_sha256": "9d9577f691380674091a3afb8c77c84f61d4f10cf7cc6669bc9248daa201a182"
+  },
+  {
+   "article_id": 353956,
+   "revision_id": 1388944178,
+   "title": "Grünfeld Defence",
+   "depth": 0,
+   "record_sha256": "60d061e3599494aee39815318a8cd85f629bd6d0fe48743b47c1cee54e4be7da"
+  },
+  {
+   "article_id": 490126,
+   "revision_id": 1382619790,
+   "title": "Encyclopaedia of Chess Openings",
+   "depth": 0,
+   "record_sha256": "ff2f74fed14bba787e23cdb75d94774b20c0126d363371f7e8d0ebf0bdb135b2"
+  },
+  {
+   "article_id": 497980,
+   "revision_id": 1388104494,
+   "title": "Giuoco Piano",
+   "depth": 0,
+   "record_sha256": "c8b4c670b25a888f17a747075edd45b6ad6d372207c66d966bcd1920010df72a"
+  },
+  {
+   "article_id": 497981,
+   "revision_id": 1381945263,
+   "title": "Two Knights Defense",
+   "depth": 0,
+   "record_sha256": "e9037d5ce93bc0da9f44e7f85e1888440190481524e998b83eead65c60a4f885"
+  },
+  {
+   "article_id": 497988,
+   "revision_id": 1382023287,
+   "title": "King's Gambit",
+   "depth": 0,
+   "record_sha256": "c027e8c1face4323d50d126fcdc5b0768f087b35a72328304e307109493b5987"
+  },
+  {
+   "article_id": 497994,
+   "revision_id": 1388691162,
+   "title": "Sicilian Defence",
+   "depth": 0,
+   "record_sha256": "9c45e35923d3d2d504916eb3b0cb94edef6e6c979c7c12baf669a26689e4240a"
+  },
+  {
+   "article_id": 498009,
+   "revision_id": 1390261460,
+   "title": "Pirc Defence",
+   "depth": 0,
+   "record_sha256": "c1ef2277edd4dea8fb91982c3595de0528c27491471b94e2d478e1a3f1adc668"
+  },
+  {
+   "article_id": 498014,
+   "revision_id": 1382022817,
+   "title": "Modern Defense",
+   "depth": 0,
+   "record_sha256": "fcb3d3ad9ebddac1ca90cad01911c9d0ed736777eb2b3c0c0a7d0869014f5f53"
+  },
+  {
+   "article_id": 498015,
+   "revision_id": 1372114076,
+   "title": "Queen's Gambit",
+   "depth": 0,
+   "record_sha256": "3304e1f0ba2d6a7d7211ff54527057d383adea86f070a7b13ee67c655cf13d49"
+  },
+  {
+   "article_id": 498021,
+   "revision_id": 1386910853,
+   "title": "King's Indian Defence",
+   "depth": 0,
+   "record_sha256": "3777022bccfc17c4dfd7637dceede742e266124fcf2be29b445761ce226b710f"
+  },
+  {
+   "article_id": 498023,
+   "revision_id": 1382050400,
+   "title": "Bogo-Indian Defence",
+   "depth": 0,
+   "record_sha256": "7905df18634c06c5a07418e91d87a582d31ec6c6a4c1f5acf0af029d11978901"
+  },
+  {
+   "article_id": 498029,
+   "revision_id": 1382019483,
+   "title": "Queen's Indian Defense",
+   "depth": 0,
+   "record_sha256": "5962fbbdd035c4fd079d89f67b2a8df4e46c111d70500c93ee4b3b9466bd9611"
+  },
+  {
+   "article_id": 498036,
+   "revision_id": 1356336101,
+   "title": "Dutch Defence",
+   "depth": 0,
+   "record_sha256": "8b4baac288bf7b9db0dc973fdad42f0b898de906afb49d7af6528912a5a2a756"
+  },
+  {
+   "article_id": 498039,
+   "revision_id": 1371350813,
+   "title": "English Opening",
+   "depth": 0,
+   "record_sha256": "ae3853a7534170b3f0bf0df90733b3c1eb4690596f38f9a5bb79adcc9a6b7bac"
+  },
+  {
+   "article_id": 795182,
+   "revision_id": 1382952068,
+   "title": "Grob's Attack",
+   "depth": 0,
+   "record_sha256": "09f2c92ae6f9905d0542cae115bdfcaaeed72c94dc8595e0057d524f7c3b22f1"
+  },
+  {
+   "article_id": 833371,
+   "revision_id": 1382655750,
+   "title": "Philidor Defence",
+   "depth": 0,
+   "record_sha256": "9bf6d0cee37c6237c7c15cf991a31b1d6f9ee36da84034bdbb2d5280ee2246bb"
+  },
+  {
+   "article_id": 875985,
+   "revision_id": 1378872905,
+   "title": "Wing Gambit",
+   "depth": 0,
+   "record_sha256": "8bd03a4104cdcd2fec6de0dad7a111be727c0c08cfe114144a84b296e8d8da57"
+  },
+  {
+   "article_id": 900089,
+   "revision_id": 1382028236,
+   "title": "Bird's Opening",
+   "depth": 0,
+   "record_sha256": "e2aecad9c671d25a206f585bb1fdac622565128890ca6bc3d384a9915bc7dfa5"
+  },
+  {
+   "article_id": 906517,
+   "revision_id": 1383589848,
+   "title": "Sicilian Defence, Najdorf Variation",
+   "depth": 0,
+   "record_sha256": "4ce576afb012dbf0ac67795144c39c5d0dd7d6facbaef06180c2eaddaed6056d"
+  },
+  {
+   "article_id": 915939,
+   "revision_id": 1384243063,
+   "title": "Vienna Game",
+   "depth": 0,
+   "record_sha256": "761851f74c70d15affe774d45530aa2cfa6a0672b0d956affd8989bb45ae0fcc"
+  },
+  {
+   "article_id": 960702,
+   "revision_id": 1389591201,
+   "title": "Alekhine's Defence",
+   "depth": 0,
+   "record_sha256": "88c93ba7a2821166af74bfd2d7ab69dedc3905e77dc112da7de7fae778ac453c"
+  },
+  {
+   "article_id": 960756,
+   "revision_id": 1382019324,
+   "title": "Réti Opening",
+   "depth": 0,
+   "record_sha256": "c97849c8c33db5eb7f3cdbd916010a426cd88ffd162eced8ad13be9a2d5009da"
+  },
+  {
+   "article_id": 960782,
+   "revision_id": 1390517939,
+   "title": "Caro–Kann Defence",
+   "depth": 0,
+   "record_sha256": "c3b84e0fba127523e5e55037ee69b67b644d1f4ede8bc813be82cdcdf47ab012"
+  },
+  {
+   "article_id": 960936,
+   "revision_id": 1384655351,
+   "title": "Hippopotamus Defence",
+   "depth": 0,
+   "record_sha256": "ddc1a039f74488af378ab30b7265db749ba47f5b07c538f0dd2c760e88353f10"
+  },
+  {
+   "article_id": 970780,
+   "revision_id": 1382022497,
+   "title": "Nimzowitsch Defence",
+   "depth": 0,
+   "record_sha256": "161955b2ff956e05669e906ccbd69f6234e5037ab282df2fd496e9415f5c04a6"
+  },
+  {
+   "article_id": 1049373,
+   "revision_id": 1381541710,
+   "title": "Blackmar–Diemer Gambit",
+   "depth": 0,
+   "record_sha256": "4ab9d032db77d2e696aa6d4031e7249f8651ed57d05206eaa1889299c40b4483"
+  },
+  {
+   "article_id": 1152225,
+   "revision_id": 1371784700,
+   "title": "Damiano Defence",
+   "depth": 0,
+   "record_sha256": "da9e43bc3790608b2a92b76de151c523fb3099ed432a3d2dd5fbf69d0ad7a3f9"
+  },
+  {
+   "article_id": 1195886,
+   "revision_id": 1382022050,
+   "title": "Petrov's Defence",
+   "depth": 0,
+   "record_sha256": "fdfd4411800075946bd7b190c2453e42aceb512356a39728fad99072615abb26"
+  },
+  {
+   "article_id": 1220424,
+   "revision_id": 1379317649,
+   "title": "Benko Gambit",
+   "depth": 0,
+   "record_sha256": "72b189cd624d0db2312c012b2607d70427d1770509e602d8cb4291121d114f65"
+  },
+  {
+   "article_id": 1222692,
+   "revision_id": 1384230999,
+   "title": "Catalan Opening",
+   "depth": 0,
+   "record_sha256": "2fc4f909f942269324d91cfa119bcc764a88cf3ad2b78499030624995f5638d3"
+  },
+  {
+   "article_id": 1251576,
+   "revision_id": 1356335828,
+   "title": "Black Knights' Tango",
+   "depth": 0,
+   "record_sha256": "01c2e8335b0e1885888c3dc54d56768618d0adcf21cf06d599974a0787b3e44b"
+  },
+  {
+   "article_id": 1272359,
+   "revision_id": 1380301426,
+   "title": "Bishop's Opening",
+   "depth": 0,
+   "record_sha256": "29b97d3d11ea1e694317166c90db1563b9aa2a4c85f2ae8c1041b96e861be73e"
+  },
+  {
+   "article_id": 1272368,
+   "revision_id": 1384217126,
+   "title": "Konstantinopolsky Opening",
+   "depth": 0,
+   "record_sha256": "2eb4e33bba1bfe906e4820c67520368e2bd3f3b8357ac7dd1e90a4f4d4706584"
+  },
+  {
+   "article_id": 1272373,
+   "revision_id": 1381945658,
+   "title": "Three Knights Game",
+   "depth": 0,
+   "record_sha256": "a59c554d385d62a7776dc22a70d24d6b0adb66a77e59b265abaf06b7ddec5b91"
+  },
+  {
+   "article_id": 1272375,
+   "revision_id": 1383332845,
+   "title": "Scotch Game",
+   "depth": 0,
+   "record_sha256": "c74583c5b9da9f55bb698041a1d6d32e1d16655b23b6972593ad621da1f0c3bb"
+  },
+  {
+   "article_id": 1272386,
+   "revision_id": 1382024745,
+   "title": "Greco Defence",
+   "depth": 0,
+   "record_sha256": "e5fa45f83ec840bb3c7ee8e646e22c0879160a0c3e51eefca977101edd1668dd"
+  },
+  {
+   "article_id": 1444283,
+   "revision_id": 1381944235,
+   "title": "Vienna Game, Frankenstein–Dracula Variation",
+   "depth": 0,
+   "record_sha256": "74684a923776f9d94a71696426fed9fa18ecf4f285a46e26dcfe7f05f3e78c27"
+  },
+  {
+   "article_id": 1512923,
+   "revision_id": 1367149699,
+   "title": "Benoni Defense",
+   "depth": 0,
+   "record_sha256": "98f8ec468b03d361dddec7f43fecfeb61bcf41050f7fd18df68ee04d26664865"
+  },
+  {
+   "article_id": 1516448,
+   "revision_id": 1363244116,
+   "title": "Modern Benoni",
+   "depth": 0,
+   "record_sha256": "72cd198b64cb09751338c61ff756f3ef5ce0d2e83b17bb7b0dd5f2a54d152970"
+  },
+  {
+   "article_id": 1556772,
+   "revision_id": 1378760215,
+   "title": "Fried Liver Attack",
+   "depth": 0,
+   "record_sha256": "fbf2ddd5f858aa96089f4554c7f06a0bef3035c97967d3b2933cd22bf09cc237"
+  },
+  {
+   "article_id": 1575013,
+   "revision_id": 1386466646,
+   "title": "Italian Game",
+   "depth": 0,
+   "record_sha256": "6a0bd6199edd94cc22ea82b29115cbe820ecc347bdab806b20a17b58a4fc736b"
+  },
+  {
+   "article_id": 1630627,
+   "revision_id": 1382027140,
+   "title": "Budapest Gambit",
+   "depth": 0,
+   "record_sha256": "24da463be10d116512ef4ab62c5c0de25bd98fd8300191a2a48ca450ba27bff6"
+  },
+  {
+   "article_id": 1631368,
+   "revision_id": 1356875253,
+   "title": "Amar Opening",
+   "depth": 0,
+   "record_sha256": "511b843b70181883078d9253802f94164e7d63a5ca8f7f58e25ebf5047866593"
+  },
+  {
+   "article_id": 1631372,
+   "revision_id": 1389150525,
+   "title": "Clemenz Opening",
+   "depth": 0,
+   "record_sha256": "d09d13f8fe60a3f13b7a4c8a78e5ab62b8a99f6ef9dd1ae3965ecb119c1d16e6"
+  },
+  {
+   "article_id": 1631377,
+   "revision_id": 1356335787,
+   "title": "Mieses Opening",
+   "depth": 0,
+   "record_sha256": "1afaa09d361ce00a87235cadb0de7a71d5b586b59c420c9db5a020fa07bdc558"
+  },
+  {
+   "article_id": 1631385,
+   "revision_id": 1377916218,
+   "title": "Saragossa Opening",
+   "depth": 0,
+   "record_sha256": "3f4df1d3e39475a87afd504659c4077a951fb83fcbdb7855dbec523b38c57428"
+  },
+  {
+   "article_id": 1634547,
+   "revision_id": 1388136490,
+   "title": "Dunst Opening",
+   "depth": 0,
+   "record_sha256": "4e89e79709c83f70510661f779bff64fca0a753b493483e1181394be8d71f357"
+  },
+  {
+   "article_id": 1635239,
+   "revision_id": 1363508269,
+   "title": "Queen's Pawn Game",
+   "depth": 0,
+   "record_sha256": "54c98a6f19da7761b21bd5fb455aa170e15ec96a37a4c505b8c10cd925df62c2"
+  },
+  {
+   "article_id": 1637636,
+   "revision_id": 1379317465,
+   "title": "Barnes Opening",
+   "depth": 0,
+   "record_sha256": "a3ea2f6dc7715aff334ba122cd1f840cb398ed2bec0209c46fe88fa528d8d129"
+  },
+  {
+   "article_id": 1637662,
+   "revision_id": 1369123960,
+   "title": "Ware Opening",
+   "depth": 0,
+   "record_sha256": "a3ff11c6b27978aca01dec9d9efa8aba7110783931b553f96f5a999c68db714f"
+  },
+  {
+   "article_id": 1637670,
+   "revision_id": 1389150406,
+   "title": "Anderssen's Opening",
+   "depth": 0,
+   "record_sha256": "74ff9acf420ee9d761818c7e60cb1e47c5c54f9b77b882e1ddad3f601c14add3"
+  },
+  {
+   "article_id": 1638732,
+   "revision_id": 1382024906,
+   "title": "Four Knights Game",
+   "depth": 0,
+   "record_sha256": "3d7b97bc8775f9c78acca0551d066e6f0a33ed7ee90ab35437135838cdb5090c"
+  },
+  {
+   "article_id": 1639054,
+   "revision_id": 1313803839,
+   "title": "Napoleon Opening",
+   "depth": 0,
+   "record_sha256": "c6597cfc3cc4843b27e1cabedfa2c7852eacad9d07aba2f2c8677a52d639bb83"
+  },
+  {
+   "article_id": 1639090,
+   "revision_id": 1389517256,
+   "title": "King's Pawn Game",
+   "depth": 0,
+   "record_sha256": "d6f3f9e1cf0e57f7f61278c11ecdd770cd68e3ff89ff44632d9ef9354871bab3"
+  },
+  {
+   "article_id": 1647893,
+   "revision_id": 1382049687,
+   "title": "Richter–Veresov Attack",
+   "depth": 0,
+   "record_sha256": "bdc3134d5f62d0f1988965a1796293123f05834fb8f4893d6a4c511f202b8352"
+  },
+  {
+   "article_id": 1647918,
+   "revision_id": 1356336374,
+   "title": "Old Indian Defense",
+   "depth": 0,
+   "record_sha256": "917aaf580fa42ed5f85232fc8afecda8d86f31d5ba2630dfcba78f4f5572c76f"
+  },
+  {
+   "article_id": 1650827,
+   "revision_id": 1382020755,
+   "title": "Ponziani Opening",
+   "depth": 0,
+   "record_sha256": "84a59fda2fd5b556f4d62b1f6ead5b730442233c86235df12f4ed6141f585060"
+  },
+  {
+   "article_id": 1651666,
+   "revision_id": 1356336290,
+   "title": "Torre Attack",
+   "depth": 0,
+   "record_sha256": "a536543a9edd7ed51d9fecb4523207f0e2fde515105dedaa5dd1fc2c33f2ccef"
+  },
+  {
+   "article_id": 1653310,
+   "revision_id": 1313803794,
+   "title": "Hungarian Defense",
+   "depth": 0,
+   "record_sha256": "fe530feb3395ee1f25139fe5e9b3f55c4841b3c6e5cfc378b25f6de9872776c3"
+  },
+  {
+   "article_id": 1656556,
+   "revision_id": 1382026511,
+   "title": "Center Game",
+   "depth": 0,
+   "record_sha256": "eb25767ab029c7fb8a25a1c3ce0d2830cf0a239203bb545602637fd62e72941a"
+  },
+  {
+   "article_id": 1664647,
+   "revision_id": 1365456496,
+   "title": "Nimzowitsch–Larsen Attack",
+   "depth": 0,
+   "record_sha256": "4ce920e6e7cf7a56dd205580456f15092f48e14670a8ab77cf12b3ce1044168d"
+  },
+  {
+   "article_id": 1664756,
+   "revision_id": 1390484235,
+   "title": "Zukertort Opening",
+   "depth": 0,
+   "record_sha256": "5e20d10219c479a7b36b7bf3622863882cc6c7dc768f03fa852167af4d851957"
+  },
+  {
+   "article_id": 1666921,
+   "revision_id": 1380544128,
+   "title": "Danish Gambit",
+   "depth": 0,
+   "record_sha256": "e322281dc8fabb0cebcefaf7e325910c391570a6fb73f7304a18bba08afda795"
+  },
+  {
+   "article_id": 1676580,
+   "revision_id": 1382026313,
+   "title": "Chigorin Defense",
+   "depth": 0,
+   "record_sha256": "b548821de2688120ce8beb6d9581dd21ba8499f4cbe2679abe3f3d1047b96795"
+  },
+  {
+   "article_id": 1681683,
+   "revision_id": 1382020454,
+   "title": "Portuguese Opening",
+   "depth": 0,
+   "record_sha256": "fa51fe7c9acce81db5d28517fdc7a43f881ae2279f1dd9f1d5b6b1a4c13e744e"
+  },
+  {
+   "article_id": 1684040,
+   "revision_id": 1371388463,
+   "title": "Albin Countergambit",
+   "depth": 0,
+   "record_sha256": "0361fd4620f4355a61f50468f78e58ce40090abf77dc98f93b455016d1e1981e"
+  },
+  {
+   "article_id": 1690040,
+   "revision_id": 1390445774,
+   "title": "Slav Defense",
+   "depth": 0,
+   "record_sha256": "a08c1a7c7c42e196f0ec872d21b3aa979ee9827f1040d02b59f319295a905a40"
+  },
+  {
+   "article_id": 1691274,
+   "revision_id": 1313803941,
+   "title": "Trompowsky Attack",
+   "depth": 0,
+   "record_sha256": "516dbe3cf53ce068b534afe562eb03ce9ee3695775f009d935dca01e58148c4b"
+  },
+  {
+   "article_id": 1702131,
+   "revision_id": 1382025479,
+   "title": "Elephant Gambit",
+   "depth": 0,
+   "record_sha256": "1a5212c8213ca0533ae89b7e62a32e285c370fe0386c2a8a5a1f56dbb396136d"
+  },
+  {
+   "article_id": 1703486,
+   "revision_id": 1339097704,
+   "title": "Marshall Defense",
+   "depth": 0,
+   "record_sha256": "33f2e9b9c521ecd205c8cbdf1df6ef9c88cd9d90c940afbe49824b55d3093545"
+  },
+  {
+   "article_id": 1703634,
+   "revision_id": 1375722161,
+   "title": "Staunton Gambit",
+   "depth": 0,
+   "record_sha256": "33f2f928c385e89ef8c6f2fc15e93b09f87f88b3390d523b0ce055170af17026"
+  },
+  {
+   "article_id": 1704826,
+   "revision_id": 1382762721,
+   "title": "Alapin's Opening",
+   "depth": 0,
+   "record_sha256": "0c377e7a6ae0fb64627c01909d22c5963f43080e2f6b0fc5eac6658f216b7ec1"
+  },
+  {
+   "article_id": 1704935,
+   "revision_id": 1118311051,
+   "title": "Inverted Hungarian Opening",
+   "depth": 0,
+   "record_sha256": "dce619b5c6764db2596aa2932f1b26da7910b003185a0c61577a29540e5abe79"
+  },
+  {
+   "article_id": 1706383,
+   "revision_id": 1382025129,
+   "title": "Englund Gambit",
+   "depth": 0,
+   "record_sha256": "01580ae9fe765f1e6d24eea748079c80243f9af6fb0fcb13d7bc169720bc6206"
+  },
+  {
+   "article_id": 1708210,
+   "revision_id": 1356409777,
+   "title": "Austrian Defense",
+   "depth": 0,
+   "record_sha256": "d93c871453e2a1383fa1049c13cb03e65f43de072a6230945b1a087ea3b8e35c"
+  },
+  {
+   "article_id": 1708545,
+   "revision_id": 1382050226,
+   "title": "Tarrasch Defense",
+   "depth": 0,
+   "record_sha256": "60301eb10f0afeb59f2103769a06732a2cd85092cee87bd2c74d334ffe6ad334"
+  },
+  {
+   "article_id": 1712280,
+   "revision_id": 1382025364,
+   "title": "Durkin Opening",
+   "depth": 0,
+   "record_sha256": "2806edd87a13da7613c71edd2b526e10c785bd1623590f9617b86a19ab93aa3d"
+  },
+  {
+   "article_id": 1738348,
+   "revision_id": 1378795157,
+   "title": "Queen's Gambit Accepted",
+   "depth": 0,
+   "record_sha256": "1b15163ce1ad40d0606766cbac309ca56dfb1a08d51213ef5048467cb43e16c2"
+  },
+  {
+   "article_id": 1762771,
+   "revision_id": 1382050090,
+   "title": "Queen's Gambit Declined",
+   "depth": 0,
+   "record_sha256": "80105d7cb957aaf0e22fca85090381dbcbde6200142f8d04f0dfe36df7ba1f4d"
+  },
+  {
+   "article_id": 1798798,
+   "revision_id": 1379316535,
+   "title": "Baltic Defense",
+   "depth": 0,
+   "record_sha256": "dc6c518ebf2ce169598bd686f4a90bdc351175458952ca5e5b677be6dfbd7e37"
+  },
+  {
+   "article_id": 1850690,
+   "revision_id": 1313803806,
+   "title": "Keres Defence",
+   "depth": 0,
+   "record_sha256": "d29bb2a7a2e1ac6db0dff13eb9c6200f83ca0084c6139df8300a5d5a488ae046"
+  },
+  {
+   "article_id": 1853888,
+   "revision_id": 1390542357,
+   "title": "King's Indian Attack",
+   "depth": 0,
+   "record_sha256": "448ce4b6bad810efca6588e9202e38eed14f6ee25ea2796267745d1764634b83"
+  },
+  {
+   "article_id": 1854684,
+   "revision_id": 1378874772,
+   "title": "Wade Defence",
+   "depth": 0,
+   "record_sha256": "ec9bd9037e6477b239b580d29b38d70e97304a6993d261db35912ef37a68dcf7"
+  },
+  {
+   "article_id": 1864759,
+   "revision_id": 1386045645,
+   "title": "Halloween Gambit",
+   "depth": 0,
+   "record_sha256": "61a267701baa7a69f8b87ffbdd928cf9912f5530a33c24b6ffe69ed5a994c729"
+  },
+  {
+   "article_id": 1884456,
+   "revision_id": 1380849628,
+   "title": "St. George Defence",
+   "depth": 0,
+   "record_sha256": "250ee9b8fed96803a228eae73ce9bbd1fdf8a40f069b193f16fd55407f3f8fb4"
+  },
+  {
+   "article_id": 1915348,
+   "revision_id": 1356318765,
+   "title": "Colle System",
+   "depth": 0,
+   "record_sha256": "402f7e6991f060ebc8619cbcca4af252ad0c97be2af6aef3f0f188b1aa1487ab"
+  },
+  {
+   "article_id": 1967710,
+   "revision_id": 1382050321,
+   "title": "Semi-Slav Defense",
+   "depth": 0,
+   "record_sha256": "21a4c26062459e0f89c4f9a179c686c87911064b61e1ebab094bdfaca4d8936f"
+  },
+  {
+   "article_id": 1999763,
+   "revision_id": 1389489441,
+   "title": "Desprez Opening",
+   "depth": 0,
+   "record_sha256": "2eb0a9639d4a8a912d45e942019bb6ed7c54a6c1d20686d09605417e2d56dc2c"
+  },
+  {
+   "article_id": 2008591,
+   "revision_id": 1388206106,
+   "title": "Stonewall Attack",
+   "depth": 0,
+   "record_sha256": "96eb65103080826512521b0f10c0120ff273591a724ace9adba45ff5ae68e54e"
+  },
+  {
+   "article_id": 2125202,
+   "revision_id": 1384648868,
+   "title": "Owen's Defence",
+   "depth": 0,
+   "record_sha256": "db5ab3e7c4197b15ced83ea228a4c64f01f6c60f38302956d5d19a036e0290b4"
+  },
+  {
+   "article_id": 2152355,
+   "revision_id": 1356337256,
+   "title": "Exchange variation",
+   "depth": 0,
+   "record_sha256": "2a41be421fdc3976572d8f54f9b564c6b2df8b61af0dae810fc02dcd32209818"
+  },
+  {
+   "article_id": 2181220,
+   "revision_id": 1372017778,
+   "title": "Danvers Opening",
+   "depth": 0,
+   "record_sha256": "88ad5a73df0cfeea11d393a50b44a55078ef47eb4654f73b2ea3c81d3e2781bb"
+  },
+  {
+   "article_id": 2273756,
+   "revision_id": 1382021794,
+   "title": "Polish Defense",
+   "depth": 0,
+   "record_sha256": "acea13b89c2f053b5cc6c544e067dd8f293be29faf19c4fe806f2b7b389f30b4"
+  },
+  {
+   "article_id": 2290906,
+   "revision_id": 1382027590,
+   "title": "Blackburne Shilling Gambit",
+   "depth": 0,
+   "record_sha256": "742b318fc5d2fba22e368cd8ecd289e639932cbac6705f3175916fb740b18592"
+  },
+  {
+   "article_id": 2442414,
+   "revision_id": 1293280683,
+   "title": "Chess opening theory table",
+   "depth": 0,
+   "record_sha256": "1e72288f4ff8f3de3c26c4e66379e928875f7ee43d574440092b29da5a8a89c0"
+  },
+  {
+   "article_id": 2456681,
+   "revision_id": 1382028444,
+   "title": "Centre Pawn Opening",
+   "depth": 0,
+   "record_sha256": "07cf2100986bcf3c7058a20067f4cb9b133dbed683317df67aff3eed5b9b0ff7"
+  },
+  {
+   "article_id": 2472002,
+   "revision_id": 1382028523,
+   "title": "Indian Defence",
+   "depth": 0,
+   "record_sha256": "adf519f7df83713f279c115974bb404bf8a42e0caadfb471ce4976ae90317bce"
+  },
+  {
+   "article_id": 2478926,
+   "revision_id": 1382018889,
+   "title": "Rousseau Gambit",
+   "depth": 0,
+   "record_sha256": "edb62f6eb02db1bf26f2ecf21c9be7b7358f46d1153a82da9f0d5f12d92bac73"
+  },
+  {
+   "article_id": 2550579,
+   "revision_id": 1381946776,
+   "title": "Sicilian Defence, Scheveningen Variation",
+   "depth": 0,
+   "record_sha256": "59ea11ccaae2e342249b7a1edfa4eb1909d5167c1e080c4531c7f176c8d6477c"
+  },
+  {
+   "article_id": 3292303,
+   "revision_id": 1372119162,
+   "title": "Sicilian Defence, Dragon Variation",
+   "depth": 0,
+   "record_sha256": "fc754e23360886f289bea00560b26e21ed78932bffa0928a121053280bd019da"
+  },
+  {
+   "article_id": 3405376,
+   "revision_id": 1382027259,
+   "title": "Bogoljubov–Mikenas Defense",
+   "depth": 0,
+   "record_sha256": "b038c7392d00690167d2f32690c8721c14ed72e86c46d442e97eef9b1f4e55b8"
+  },
+  {
+   "article_id": 3733023,
+   "revision_id": 1384799856,
+   "title": "Handbuch des Schachspiels",
+   "depth": 0,
+   "record_sha256": "43e918380df24cd163e2d80ef93ec7243016f432c5887474f875f323025cb1d8"
+  },
+  {
+   "article_id": 4572906,
+   "revision_id": 1390232032,
+   "title": "Open Game",
+   "depth": 0,
+   "record_sha256": "87c9a8e574093e64b9463eca4d60e98ffea0922f9cdbcb9ea229eef1477375af"
+  },
+  {
+   "article_id": 5119590,
+   "revision_id": 1377933312,
+   "title": "King's Gambit, Fischer Defense",
+   "depth": 0,
+   "record_sha256": "6ad99d264630ad278f2292be972be9cd89acb4c8e1142831fb8e5db2f761e7ac"
+  },
+  {
+   "article_id": 5540288,
+   "revision_id": 1378254216,
+   "title": "Modern Chess Openings",
+   "depth": 0,
+   "record_sha256": "d98a273c1a96317b4280baea7c6eb721e3620c43b12ac355d99ee3fe15dd32f3"
+  },
+  {
+   "article_id": 6167605,
+   "revision_id": 1382050499,
+   "title": "King's Indian Defence, Four Pawns Attack",
+   "depth": 0,
+   "record_sha256": "401272cb4b3c4c763bc2a5691708fd3dfd2670d6135da3bc90fecfb5de7b8acb"
+  },
+  {
+   "article_id": 6314085,
+   "revision_id": 1356335527,
+   "title": "Sicilian Defence, Alapin Variation",
+   "depth": 0,
+   "record_sha256": "94007e3e23b3f2416a3d556dd1e3855d778f27e440bef06b8e508c6d12cd9fc9"
+  },
+  {
+   "article_id": 6853208,
+   "revision_id": 1382049337,
+   "title": "Ruy Lopez, Exchange Variation",
+   "depth": 0,
+   "record_sha256": "f124fbed952e53c6c2165cba3adb1f5f997b607e8426f55155515def1906792d"
+  },
+  {
+   "article_id": 7134930,
+   "revision_id": 1381947299,
+   "title": "Sicilian Defence, Accelerated Dragon",
+   "depth": 0,
+   "record_sha256": "0deca4838b4d60091fff99b3278602849ab2f183d64738cd01f182c6eabf1e8f"
+  },
+  {
+   "article_id": 7492525,
+   "revision_id": 1382048581,
+   "title": "Poisoned Pawn Variation",
+   "depth": 0,
+   "record_sha256": "ff6b1be360e7f2a15853e0ad944ccb1e940f91952b38c89c5002e7a22a5a023a"
+  },
+  {
+   "article_id": 7547160,
+   "revision_id": 1313803788,
+   "title": "Gunderam Defense",
+   "depth": 0,
+   "record_sha256": "715db957a2f329265c3543075784b364a5335d33025d350561c3341170f62456"
+  },
+  {
+   "article_id": 7922548,
+   "revision_id": 1381143108,
+   "title": "List of chess gambits",
+   "depth": 0,
+   "record_sha256": "9f23c4c75d5e6c88ddf1eeed4b44fc251dfa482b465ee847f82d9d2055d0cd80"
+  },
+  {
+   "article_id": 7992800,
+   "revision_id": 1390264975,
+   "title": "List of chess openings named after places",
+   "depth": 0,
+   "record_sha256": "29b1adf749079fa9eb526b66934e8318f490eafc50d3b85d54bdb8c3866e4f01"
+  },
+  {
+   "article_id": 7992944,
+   "revision_id": 1345294486,
+   "title": "English Defence",
+   "depth": 0,
+   "record_sha256": "4b4b58261f421094ab838e453407d4f86a6931f13584e952493902b85c2a7cf6"
+  },
+  {
+   "article_id": 7994145,
+   "revision_id": 1359012072,
+   "title": "Irish Gambit",
+   "depth": 0,
+   "record_sha256": "bf3c039b9f3c6ccf058d4d3731292873a1d48e848880f4bae1e7ee1e0186f8ad"
+  },
+  {
+   "article_id": 8027525,
+   "revision_id": 1372435569,
+   "title": "Balogh Defense",
+   "depth": 0,
+   "record_sha256": "bcf682dd2c105c4f05eea7b0e8d63dbec2a49960c25e474ecd9b98beb36d0b4f"
+  },
+  {
+   "article_id": 9732229,
+   "revision_id": 1388740241,
+   "title": "London System",
+   "depth": 0,
+   "record_sha256": "449469f25f516b77b29e6f361059619ce0cb44f89c0fb96eabeeb5d4e1e6f8c3"
+  },
+  {
+   "article_id": 10744706,
+   "revision_id": 1385983956,
+   "title": "Göttingen manuscript",
+   "depth": 0,
+   "record_sha256": "1a31c5cd2a458174a1028d8dbf8ef33e57d92bb335745cfd7a7ef79ff4314e56"
+  },
+  {
+   "article_id": 11150249,
+   "revision_id": 1376199842,
+   "title": "Semi-Open Game",
+   "depth": 0,
+   "record_sha256": "41a42c6822cb6a820ee1fe8f9de4d0d53be0c4d3ed6b948e7741d6d4e161931a"
+  },
+  {
+   "article_id": 11150394,
+   "revision_id": 1381918965,
+   "title": "Closed Game",
+   "depth": 0,
+   "record_sha256": "f172b256205666fe42a158e061086a5f92167526b0bca8e9a56318e53b955b22"
+  },
+  {
+   "article_id": 11267701,
+   "revision_id": 1356335592,
+   "title": "Flank opening",
+   "depth": 0,
+   "record_sha256": "e65392576c97e08b6308bc75c386a2d8c620739668e43cb5195709625bc67c11"
+  },
+  {
+   "article_id": 11268061,
+   "revision_id": 1376200129,
+   "title": "Semi-Closed Game",
+   "depth": 0,
+   "record_sha256": "52f973cf697799bdac0bf5d257723425225fa009fb9a24042fd8f0213f22783f"
+  },
+  {
+   "article_id": 11325850,
+   "revision_id": 1356337332,
+   "title": "Muzio Gambit",
+   "depth": 0,
+   "record_sha256": "a156e9ee99b5cc7a45c9c8fe71ceeaf540e637fea9f8649cc4316d301f47387f"
+  },
+  {
+   "article_id": 11664810,
+   "revision_id": 1204626966,
+   "title": "King's Gambit, Rice Gambit",
+   "depth": 0,
+   "record_sha256": "4104577480a1c1c328d56aed235983753c75f7819d2cf6b05246cc1f16e46708"
+  },
+  {
+   "article_id": 13630358,
+   "revision_id": 1382018699,
+   "title": "Ruy Lopez, Zaitsev Variation",
+   "depth": 0,
+   "record_sha256": "b00994d63ed7251dee8f6a05c86f236b056a60c296a88ec0dc53571ad0a7748e"
+  },
+  {
+   "article_id": 14891921,
+   "revision_id": 1356319684,
+   "title": "Steinitz Variation",
+   "depth": 0,
+   "record_sha256": "25267033fb9a7c4c81757862c2bdccbb34632cad6770f0887b7986cf4fdacce7"
+  },
+  {
+   "article_id": 15288139,
+   "revision_id": 1382047728,
+   "title": "Sicilian Defence, Chekhover Variation",
+   "depth": 0,
+   "record_sha256": "23f169421e71cf8cd319f42a354088d18e3d4c08635c30d3e769ab75b91d7c40"
+  },
+  {
+   "article_id": 15866105,
+   "revision_id": 1389891036,
+   "title": "Falkbeer Countergambit",
+   "depth": 0,
+   "record_sha256": "3e9f9d2f3ca76f911cf1cb090972ce64483504e38b20f7c18c31b889fc50ad63"
+  },
+  {
+   "article_id": 15876883,
+   "revision_id": 1356337379,
+   "title": "Barry Attack",
+   "depth": 0,
+   "record_sha256": "21d37099b4ac61e685d9144f8da4584c8896761c78248b4589ad128552536c27"
+  },
+  {
+   "article_id": 15903972,
+   "revision_id": 1378872266,
+   "title": "Marshall Gambit",
+   "depth": 0,
+   "record_sha256": "9dead5b5c2e44c5b8f1ea6b60af9098e19624c8bea816523b1185c37de696c69"
+  },
+  {
+   "article_id": 17699143,
+   "revision_id": 1389908197,
+   "title": "Max Lange Attack",
+   "depth": 0,
+   "record_sha256": "abff7101a219ab3b72f36d225e735a5a917521ec2cd158b254fc7636e709942e"
+  },
+  {
+   "article_id": 18353323,
+   "revision_id": 1359174069,
+   "title": "Jerome Gambit",
+   "depth": 0,
+   "record_sha256": "dde5b525c1da8e3a944e8e798f425770a1eaedcb41f17dfdb776f21e3b039311"
+  },
+  {
+   "article_id": 19441261,
+   "revision_id": 1372118343,
+   "title": "Blumenfeld Gambit",
+   "depth": 0,
+   "record_sha256": "0330b24d0407320564024ec4b0e7e367f522ea66c4abefc7f3d293c609468cac"
+  },
+  {
+   "article_id": 20818075,
+   "revision_id": 1337248305,
+   "title": "List of chess openings named after people",
+   "depth": 0,
+   "record_sha256": "171a12257297bce139669ab4e488685b9814b6158b3644777574e6d4c7ff16e0"
+  },
+  {
+   "article_id": 22884193,
+   "revision_id": 1382023469,
+   "title": "Kieseritzky Gambit",
+   "depth": 0,
+   "record_sha256": "60440393c324ee1ffe3f428bb1c25032cb2804e76db636dabcf23288408035be"
+  },
+  {
+   "article_id": 26072954,
+   "revision_id": 1382359704,
+   "title": "Jaenisch Gambit",
+   "depth": 0,
+   "record_sha256": "d90ac578e6cde2efed4caa5375a90e40e900a526af3fbd2a4cb990da60bac3ad"
+  },
+  {
+   "article_id": 26548477,
+   "revision_id": 1364474105,
+   "title": "Barcza System",
+   "depth": 0,
+   "record_sha256": "2f40e5b69d0c4e4d7a4b2759241773899ee37277ab162c6208a8318ebf11d657"
+  },
+  {
+   "article_id": 29686840,
+   "revision_id": 1382050549,
+   "title": "King's Indian Defence, Sämisch Variation",
+   "depth": 0,
+   "record_sha256": "9e34ac5d97a77df485ba78e92a8672df06b47bd19604a0766c9a6a3fc0f67764"
+  },
+  {
+   "article_id": 30863923,
+   "revision_id": 1356318730,
+   "title": "King's Fianchetto Opening",
+   "depth": 0,
+   "record_sha256": "a784046ed93926d4aeac08718c7faac08fcd096c1ee0919f780f97524a7066c4"
+  },
+  {
+   "article_id": 30863950,
+   "revision_id": 1382028102,
+   "title": "Van 't Kruijs Opening",
+   "depth": 0,
+   "record_sha256": "f72887ea835f47280a9270f046d80fa290cd9f91e5538ac12f5494c1507ad2e9"
+  },
+  {
+   "article_id": 30873764,
+   "revision_id": 1383150160,
+   "title": "Scandinavian Defense",
+   "depth": 0,
+   "record_sha256": "2fe6ee01555e9d37ea390939cb5e8ad2a97d17cf82004f110c01f4ab7e67365d"
+  },
+  {
+   "article_id": 34726712,
+   "revision_id": 1381949601,
+   "title": "Semi-Italian Opening",
+   "depth": 0,
+   "record_sha256": "81bdd7a84a899a1c32a16c92221451d2ae282c1394d2336a18f819e7474e3737"
+  },
+  {
+   "article_id": 36499593,
+   "revision_id": 1378404812,
+   "title": "Chess opening book",
+   "depth": 0,
+   "record_sha256": "60d939321ac498490edb00bd2f25e718b6dceec25503e6ce3c8f268ad3428057"
+  },
+  {
+   "article_id": 36499643,
+   "revision_id": 1353987971,
+   "title": "Chess opening book (computers)",
+   "depth": 0,
+   "record_sha256": "24b677a223ac3face84248dd194382738bc3050051a8c85802cb8432425defbd"
+  },
+  {
+   "article_id": 38365125,
+   "revision_id": 1313803792,
+   "title": "Hodgson Attack",
+   "depth": 0,
+   "record_sha256": "7be32c2b95b9a15a242fe534682849e4eef81be80e2e297e86ad973e6c4cfd1b"
+  },
+  {
+   "article_id": 40659528,
+   "revision_id": 1370147569,
+   "title": "Semi-Tarrasch Defense",
+   "depth": 0,
+   "record_sha256": "f51915473e6a9c7fb73eb95bcc8e5cbfc206be1237177f1423e188fdbd66275e"
+  },
+  {
+   "article_id": 49767624,
+   "revision_id": 1382023111,
+   "title": "Lisitsin Gambit",
+   "depth": 0,
+   "record_sha256": "2b55775e551cfe632bdfcad1391bcc074a4f9f8689cb672a35785972ce354e5f"
+  },
+  {
+   "article_id": 53578914,
+   "revision_id": 1358052164,
+   "title": "Tennison Gambit",
+   "depth": 0,
+   "record_sha256": "8fadfcea342482e269d8af3a3cbe3dd6cadbf4beec88a8ca43b9d143d30adace"
+  },
+  {
+   "article_id": 56065087,
+   "revision_id": 1356319749,
+   "title": "King's Gambit, McDonnell Gambit",
+   "depth": 0,
+   "record_sha256": "a332851100bfd6516eaf1b2cff568645d98aad4bb9bcf69336759269e30b0dd8"
+  },
+  {
+   "article_id": 60613150,
+   "revision_id": 1388085642,
+   "title": "Berlin Defence",
+   "depth": 0,
+   "record_sha256": "d71e584dd285a84e690d2f709e916a3dcf30ac8ddec6f4257ae67b2fafb99652"
+  },
+  {
+   "article_id": 63965892,
+   "revision_id": 1299150578,
+   "title": "Franco-Indian Defence",
+   "depth": 0,
+   "record_sha256": "706266aee810c4002cb4c4661e84af8e7390929039fa85fbc2cc44645d62b148"
+  },
+  {
+   "article_id": 65187468,
+   "revision_id": 1386291660,
+   "title": "Bongcloud Attack",
+   "depth": 0,
+   "record_sha256": "2c510fa2cf4074348b09d8cc32ca822231197ff627db9485a7cd71cf286d9470"
+  },
+  {
+   "article_id": 67093029,
+   "revision_id": 1372119259,
+   "title": "Bishop's Gambit",
+   "depth": 0,
+   "record_sha256": "6f715709265ea393ba7831e067415355361e606a6b72fe8b09f687b75cb00c1c"
+  },
+  {
+   "article_id": 67247325,
+   "revision_id": 1368550067,
+   "title": "Stafford Gambit",
+   "depth": 0,
+   "record_sha256": "f3504ebb4fd3887388908c04fcb1b860f9a478769f55e84cbae6e940d9e44ad8"
+  },
+  {
+   "article_id": 69864531,
+   "revision_id": 1373025777,
+   "title": "Traxler Counterattack",
+   "depth": 0,
+   "record_sha256": "2e0cd6db99390f385ed856b7b750bf59572a7607ca553471b788c90bd3832987"
+  },
+  {
+   "article_id": 71954781,
+   "revision_id": 1388198862,
+   "title": "Marshall Attack",
+   "depth": 0,
+   "record_sha256": "91f91e029b022cbc5ee6ef76764a6a21fdeaeb641d837346364341a0c4d9936e"
+  },
+  {
+   "article_id": 76194159,
+   "revision_id": 1303591877,
+   "title": "Devin Gambit",
+   "depth": 0,
+   "record_sha256": "1b11be2431e487b81d44e0cc2c58089a748b197bcb14ea3701cc501483596dca"
+  },
+  {
+   "article_id": 78310915,
+   "revision_id": 1370836384,
+   "title": "Sicilian Defence, Sveshnikov Variation",
+   "depth": 0,
+   "record_sha256": "b7b953ede0ccc54b41df2718395f8d1a4f1e5d49d44f49bd490017c8458285ec"
+  },
+  {
+   "article_id": 81244380,
+   "revision_id": 1382554045,
+   "title": "List of ECO codes",
+   "depth": 0,
+   "record_sha256": "93c5eaf1d855c570382a04217bf607df2b0e19c23abcb896ce7fb79d03c3e1bb"
+  },
+  {
+   "article_id": 1756472,
+   "revision_id": 1356337160,
+   "title": "Albin Countergambit, Lasker Trap",
+   "depth": 1,
+   "record_sha256": "51934fa665f3a1b2ce58b695b80f1f1c7fa23e7e084f8ad0b1e552d50f68c1d6"
+  },
+  {
+   "article_id": 1756854,
+   "revision_id": 1356337143,
+   "title": "Ruy Lopez, Noah's Ark Trap",
+   "depth": 1,
+   "record_sha256": "1d9c4504e3dae597f336d630c737e399477a02fd103f0edfe6c3e9e1bb3126ba"
+  },
+  {
+   "article_id": 1757352,
+   "revision_id": 1356337163,
+   "title": "Ruy Lopez, Tarrasch Trap",
+   "depth": 1,
+   "record_sha256": "9ffb79fa39856e7e8feb803ff7d9494f2f1c806fa2ff6b2fd1a7569dc7ad5ae3"
+  },
+  {
+   "article_id": 1762004,
+   "revision_id": 1356337156,
+   "title": "Vienna Game, Würzburger Trap",
+   "depth": 1,
+   "record_sha256": "4259834c0e1019909326cce4f2bdbc9de9b65a21cc608f7f4532d520aaa1ce31"
+  },
+  {
+   "article_id": 1762300,
+   "revision_id": 1356337237,
+   "title": "Petrov's Defence, Marshall Trap",
+   "depth": 1,
+   "record_sha256": "5da9a0a571887c2e068c2fe9a63600e30fd0cc784967c0875d0930f9009a8c82"
+  },
+  {
+   "article_id": 1762423,
+   "revision_id": 1356337121,
+   "title": "Ruy Lopez, Mortimer Trap",
+   "depth": 1,
+   "record_sha256": "a853caa009dedc6e77a2b3182f35a3c7ae0feb9fd95e92a6c034b412b43352f3"
+  },
+  {
+   "article_id": 1766627,
+   "revision_id": 1380207873,
+   "title": "Sicilian Defence, Magnus Smith Trap",
+   "depth": 1,
+   "record_sha256": "c30e80812ada5641d4ea8b05f8594dc621d3b35f20f2f34147697f7ce8c6e96e"
+  },
+  {
+   "article_id": 1903739,
+   "revision_id": 1380541817,
+   "title": "Legal Trap",
+   "depth": 1,
+   "record_sha256": "c1852b19abbe7c29047c53d55d08129ec27104e8d2415c14b49d0552805af43c"
+  },
+  {
+   "article_id": 1940928,
+   "revision_id": 1384407150,
+   "title": "Queen's Gambit Declined, Elephant Trap",
+   "depth": 1,
+   "record_sha256": "aa116341342e3c7f15eb1876e40a8e568f2cd21685f48e8e481d2933d21940ff"
+  },
+  {
+   "article_id": 2090418,
+   "revision_id": 1317188806,
+   "title": "Sicilian Defence, Smith–Morra Gambit, Siberian Trap",
+   "depth": 1,
+   "record_sha256": "08d962d6cb31bd3d8f36edd46a6c5791f8d3fa09b1d2dc2c163a0dc140b2d58c"
+  },
+  {
+   "article_id": 2603418,
+   "revision_id": 1356337191,
+   "title": "Queen's Gambit Declined, Rubinstein Trap",
+   "depth": 1,
+   "record_sha256": "c454f5bcbad7d3696f4a07e4a8f64c9caa1df65e972148b40d0b3f956b27a4e4"
+  },
+  {
+   "article_id": 2902546,
+   "revision_id": 1320200217,
+   "title": "Bogo-Indian Defence, Monticelli Trap",
+   "depth": 1,
+   "record_sha256": "d50a5db2059b71e305a587bfa4d4d8022e660e4b967279bae5e822c2eb05b5ba"
+  },
+  {
+   "article_id": 18727359,
+   "revision_id": 1365678054,
+   "title": "List of chess traps",
+   "depth": 1,
+   "record_sha256": "d09bd741146674eda70b8d451ffccfc939725ed6246434a171bf6a4183814273"
+  },
+  {
+   "article_id": 74735127,
+   "revision_id": 1377229184,
+   "title": "Fishing Pole Trap",
+   "depth": 1,
+   "record_sha256": "dd2c78901044ab7b291899c3afad60aab67e606571f669543c61b94cf5b85aaa"
+  }
+ ]
+}
