@@ -164,30 +164,53 @@ agent access. We have not tested a password-only university account.
 **This demo is outside the assignment.** Students do not need it to finish
 Part 1 or Part 2. It collects live articles from Wikipedia.
 
-Open the [topic notebook](notebooks/choose-a-wikipedia-topic.ipynb), edit
-`CATEGORY` and `MAX_KIB` in the first code cell, then run all cells. It needs
-internet access and Python with Git installed. It downloads a pinned,
-hash-checked copy of
-[the Week 10 builder](https://github.com/batmandoescalc/big_data/blob/5e4919bdc11e5c1f7484c20c0aaf1417ec541f2f/week-10/scripts/wiki_topic_dataset.py)
-and collects English Wikipedia articles directly in the selected category.
+Open the [topic notebook](notebooks/choose-a-wikipedia-topic.ipynb) in
+Jupyter. Try `Dog breeds` first, then change `CATEGORY` and run all cells
+again. You need internet access, Python 3.9 or newer and Git. The notebook
+downloads and checks the fingerprint of
+[the Week 10 builder](https://github.com/batmandoescalc/big_data/blob/9d09d0bdf7394efbe36cfcbf189509fa6782946d/week-10/scripts/wiki_topic_dataset.py)
+before running it.
 
-Run it in local Jupyter, or upload the notebook file to Colab to try it there.
-Each run writes under `data/` in the kernel working directory. The ZIP includes
-the article text, revision links and manifest. Download it before closing a
-hosted runtime.
+To find a topic, look for **Categories** at the bottom of an English Wikipedia
+article. Choose a category that lists articles directly. The demo skips
+subcategories, so even a correctly spelled name can yield no usable articles.
 
-| Category (256 KiB cap) | Articles | Article file | Collection time | Pairs compared |
-| --- | ---: | ---: | ---: | ---: |
-| Dog breeds | 5 | 35,445 bytes | 6.6 s | 10 |
-| Sorting algorithms | 34 | 249,025 bytes | 6.9 s | 435 |
+`MAX_KIB` sets the article file limit in kibibytes. It starts at 4096
+(4 MiB), the largest value for this demo. If you see **SIZE LIMIT**, the
+next article did not fit. Some candidate pages have no usable text, so
+the number saved can also be smaller without a warning.
 
-These December 14 runs used local Jupyter, live Wikipedia and an empty cache.
-The cap is a maximum, and the demo searches only the named category. The
-analysis finds the longest article by word count and ranks pairs from the first
-30 articles by cosine similarity of word counts. For example, *Dog breed* and
-*Hypoallergenic dog breed* scored 0.867 on a 0 to 1 scale. Shared common words
-also affect the score. The timings cover collection for these two small samples.
-Classroom-scale downloads and a target of 1 GiB still need testing.
+If collection stops after four minutes, Wikipedia may be slow or limiting
+requests. Wait and retry, or try a smaller category. After any failed run,
+ignore earlier results still on screen. Run **Collect the articles** again
+and check the category and article count before continuing.
+
+Each run creates a folder under `data/` in the kernel working directory.
+The ZIP contains the article text, revision links and manifest. If you try
+the notebook in Colab, download the ZIP before closing the hosted runtime.
+
+| Category | Limit | Articles | Article file | Collection time | Pairs compared |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Dog breeds | 256 KiB | 5 | 35,445 bytes | 6.6 s | 10 |
+| Dog breeds | 4 MiB | 5 | 35,445 bytes | 9.3 s | 10 |
+| Sorting algorithms | 256 KiB | 34 | 249,025 bytes | 6.9 s | 435 |
+| Sorting algorithms | 4 MiB | 48 | 325,714 bytes | 9.5 s | 435 |
+
+We ran the 256 KiB examples on December 14, 2026 and the 4 MiB examples on
+December 16 in local Jupyter with live Wikipedia and an empty cache.
+Repeating the smaller sorting run on December 16 showed why it stopped.
+Only 34 of 48 candidate pages fit. The times cover collection only.
+Wikipedia content and response times change.
+
+Why do both sorting runs show 435 comparisons? The demo finds the longest
+article in the full collection, then compares only the first 30 articles.
+Each article has 29 possible partners. Counting each pair once gives
+30 × 29 ÷ 2 = 435.
+
+The demo ranks pairs by cosine similarity, which compares the proportions
+of words in two articles. *Dog breed* and *Hypoallergenic dog breed* scored
+0.867 on a 0 to 1 scale. Common words count too. These runs did not test
+classroom-scale downloads or a 1 GiB collection.
 
 ## Instructor verification
 
