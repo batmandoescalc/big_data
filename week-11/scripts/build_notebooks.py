@@ -36,7 +36,7 @@ DOWNLOAD = '''# This is the data-access cell. Analytics below run on this comput
 # Use the full fingerprint in your instructor's settings or the environment.
 # Fixture mode does not require a trusted external hash; VM mode does.
 
-# Forget the last collection first. If loading fails, no old results remain.
+# A failed load must not let later cells reuse the previous topic.
 articles = manifest = sample = titles = pairs = scores = None
 EXPECTED_SHA256 = os.environ.get("CSE4099_EXPECTED_SHA256")
 manifest, articles = configured_dataset(ROOT, expected_sha256=EXPECTED_SHA256)

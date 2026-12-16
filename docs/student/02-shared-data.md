@@ -98,8 +98,9 @@ Nothing should print. If a name appears, see the table below. Then
 
 ## Step 4. Verify the articles
 
-If section 2 stops with an error, ignore any scores still on screen from an
-earlier run. [Fix the error](#if-something-goes-wrong) and repeat Step 3.
+If section 2 fails or you see `NO ARTICLES LOADED`, ignore scores still on
+screen from an earlier run. [Fix the error](#if-something-goes-wrong) and
+repeat Step 3.
 
 In section 2, compare **all four values** with your instructor's message.
 The ID, count, bytes and all 64 characters of the SHA-256 must match.
