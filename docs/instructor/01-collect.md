@@ -6,20 +6,29 @@ Use the [controller terminal](README.md#connect-to-the-controller) in the
 `big_data` folder. Stop at any error. Reuse a published version if it already
 fits your lesson.
 
-## Step 1. Check that you can publish
+## Step 1. Check access
+
+The controller needs HTTPS access to English Wikipedia. Only an authorized
+publisher should run these checks. The last line tests whether the
+[publisher's shell](../../week-10/scripts/hadoop/publish-to-shelf.sh)
+can run as `hadoop` without a password prompt.
 
 ```bash
 yarn node -list
 hdfs dfs -ls -d "/user/$(whoami)"
 hdfs dfs -test -w "/user/$(whoami)" && echo "Home is writable"
+sudo -n -u hadoop bash -l -s <<<'whoami'
 ```
 
-Look for three `RUNNING` workers, your own HDFS folder and `Home is writable`.
-The controller needs HTTPS access to English Wikipedia.
-[Publication](../../week-10/scripts/hadoop/publish-to-shelf.sh) also requires
-existing permission to run noninteractive commands as the `hadoop` service
-account. If you lack it, have the authorized operator review and publish
-the two files under their own account. Keep passwords and keys private.
+Expect three `RUNNING` workers, your HDFS home, `Home is writable` and
+`hadoop`. If a check fails, stop and contact the VM administrator.
+
+**Someone else publishes?** You can still do Steps 2 and 3. Transfer
+`articles.jsonl` and `manifest.json` together through an approved private
+channel. Have the authorized operator use their own account, check Step 1,
+set `out` to the folder containing both files and repeat Step 3. Compare
+the ID, count, bytes and full fingerprint with yours before they run Step 4.
+Never share keys or passwords.
 
 ## Step 2. Choose a category
 

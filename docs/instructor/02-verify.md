@@ -18,10 +18,11 @@ python3 week-11/scripts/class_topic.py settings week-10/manifests/enwiki-chess-o
 For **your own new topic**, use this command instead, after `PUBLISHED`.
 
 ```bash
-python3 week-11/scripts/class_topic.py settings "$out/manifest.json"
+python3 week-11/scripts/class_topic.py settings "$out"
 ```
 
-Copy the JSON block, including both braces. It contains the shared path
+Save the first line with the ID, article count and bytes. Copy the JSON
+block separately, including both braces. It contains the shared path
 (`REMOTE_DATASET`) and the trusted fingerprint (`EXPECTED_SHA256`).
 It leaves `YOUR_SSH_ALIAS` for each student to fill in. Generating settings
 reads your manifest. It cannot confirm that anyone can reach the files.
@@ -63,19 +64,36 @@ a previous download cannot hide a connection problem.
    For a new topic use your [review output](01-collect.md#step-3-review-what-the-class-will-read).
 
 For [chess openings](../../week-11/README.md#shared-chess-openings-example),
-expect **183 articles and 1,481,971 bytes**. The completed exercise compares
-the first 30 articles, giving 435 pairs. The four practice records mean the
-assignment has not loaded. `INCOMPLETE` only means the functions are blank.
+expect **183 articles and 1,481,971 bytes**. The four practice records mean
+the assignment has not loaded. `INCOMPLETE` means a function is still blank.
+
+Run the [worked example](../../week-11/notebooks/instructor-key.ipynb)
+yourself with those settings and your own login. Check which pairs fit your
+question. Chess gives 435 comparisons among the first 30 articles. Even its
+highest score is only 0.134. Similar subjects can use different words.
 
 ## Step 4. Send the assignment
 
-Once the checks pass, send the following through your trusted course channel.
+Once the checks pass, fill in this message and send it through the trusted
+course channel. Leave `YOUR_SSH_ALIAS` in the JSON for students to replace.
 
-- The [student guide](../student/README.md) and approved network and login instructions.
-- The original settings block with `YOUR_SSH_ALIAS` intact.
-- The expected dataset ID, article count, actual byte size and full SHA-256.
-- The question to answer and what to turn in. For example, ask students to
-  explain why one pair scored higher than another using two phrases from the text.
+```text
+Start here: https://github.com/batmandoescalc/big_data/tree/main/docs/student
+Network, controller, host fingerprint and login steps: [private instructions]
+Settings: [paste the JSON block from Step 1]
+Expected ID: [dataset ID]
+Articles: [count]     Bytes: [actual bytes]
+SHA-256: [all 64 characters from EXPECTED_SHA256]
+
+Task: [question and how many scores to explain in section 7]
+Assessment: [which parts are graded and whether the worked example is allowed]
+Submit: [file, location and deadline]
+For access problems, contact: [private course contact]
+```
+
+One possible question is “Pick two pairs with different scores. Which words
+do the articles in the higher-scoring pair have in common? Use two short
+phrases to explain the difference.”
 
 Keep the private connection details, article files and executed notebooks
 out of Git. Students need the settings and their own accounts.

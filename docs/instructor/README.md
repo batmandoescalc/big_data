@@ -22,6 +22,19 @@ pairs give a **Jaccard similarity** of 0.75.
 The [worked example](../../week-11/notebooks/instructor-key.ipynb) is public.
 For graded work, give a fresh question and keep the answers private.
 
+## Before a class uses the library
+
+- **Arrange access.** Ask the course supervisor who administers the VMs.
+  Confirm when accounts will be ready, the approved network, controller
+  address, host fingerprint and key setup instructions. [UConn ITS](https://its.uconn.edu/)
+  can help with NetID and VPN issues. The VM administrator handles cluster access.
+- **Agree on responsibilities.** You select and approve the collection.
+  Confirm who can publish it as `hadoop`, the account that owns the shared files.
+  Ask the administrator about resets and where to back up the two files off the VM.
+- **Rehearse.** Have every student [test login without a prompt](../student/02-shared-data.md#step-1-test-your-connection-before-class).
+  Stagger the first downloads. We have not tested a whole class at once.
+  Keep the four practice articles ready if access fails.
+
 ## Connect to the controller
 
 The **controller** is the university virtual machine (VM) you sign into.
@@ -29,7 +42,8 @@ The **controller** is the university virtual machine (VM) you sign into.
 your desk and HDFS as the library. A file on your desk is still private.
 
 1. Join the approved university network or VPN. Open a terminal on your
-   computer. Replace `YOUR_SSH_ALIAS` with your assigned connection name.
+   computer. Replace `YOUR_SSH_ALIAS` with your SSH connection name or
+   `YOUR_NETID@CONTROLLER_HOST` using the address your administrator gave you.
 
    ```text
    ssh YOUR_SSH_ALIAS
@@ -67,6 +81,8 @@ your desk and HDFS as the library. A file on your desk is still private.
 | Machine learning | 2,059 | [enwiki-machine-learning-f3d1fd600c62](../../week-10/manifests/enwiki-machine-learning-f3d1fd600c62.json) |
 | Volcanoes | 3,406 | [enwiki-volcanoes-051d668567be](../../week-10/manifests/enwiki-volcanoes-051d668567be.json) |
 
-**Already listed?** [Verify and assign it](02-verify.md). You can skip collection entirely.
+**Already listed?** Open the version link above. Its manifest is the recipe
+for that collection. Preview the first 30 titles under `pages`, then
+[verify and assign it](02-verify.md). You can skip collection entirely.
 
 **New subject?** [Collect and publish a topic](01-collect.md).
