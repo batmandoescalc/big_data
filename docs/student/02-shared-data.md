@@ -30,7 +30,8 @@ before accepting. Sign in, type `exit` to return to your computer, then run
 ssh -o BatchMode=yes YOUR_SSH_ALIAS whoami
 ```
 
-**Your account name should print without a prompt.** If you need a specific
+**Your account name should print without a prompt.** A greeting or blank
+line in the command's output can also get into a download. If you need a specific
 key, add `-i` and its path after `ssh` in both commands. You only need the
 controller. See [SSH setup](../../week-01/docs/ssh-access.md).
 
@@ -177,5 +178,7 @@ $env:CSE4099_DATA_MODE = 'fixture'
 | `Invalid JSON in .local/notebook-access.json` | Check the line shown and the one above. Use straight double quotes (`"`) in place of curly quotes (`“ ”`). Put a comma after every setting except the last. |
 | `Replace YOUR_SSH_ALIAS` | Put the connection name you tested in Step 1 in the `SSH_TARGET` field. Check Step 3 for old terminal settings. |
 | `SSH read failed` | Repeat Step 1. If it works, ask your instructor to confirm the path and your read access. |
+| `Cannot read the downloaded manifest` or `Download exceeded its byte limit` | Run all cells again. If it happens again, repeat the `whoami` check in Step 1. Tell your instructor which collection failed and whether anything besides your account name appeared. |
+| `The download stopped early` or `Download failed verification` | No copy was saved. Check your connection and run all cells again. If it repeats, tell your instructor. |
 | `Dataset differs from the instructor's expected SHA-256` | Compare the path and SHA-256 with the assignment. If they match, stop and tell your instructor. Never edit the hash to make it pass. |
-| `Incomplete local copy`, `Article file size differs` or `Article SHA-256 differs` | Move the affected folder from `data/week-11/` to a separate private location and run all cells again. |
+| `Incomplete local copy`, `Cannot read local manifest.json`, `Article file size differs` or `Article SHA-256 differs` | Move only the folder named in the error from `data/week-11/` to a separate private location. Run all cells again. |

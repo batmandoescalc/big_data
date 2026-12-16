@@ -78,6 +78,20 @@ class DatasetChecks(unittest.TestCase):
             support.download_dataset("alias", "/data/x", self.root)
         self.assertEqual((self.root / "manifest.json").read_bytes(), saved)
 
+    def test_unreadable_saved_manifest_points_to_the_local_copy(self):
+        (self.root / "manifest.json").write_text("{")
+        with self.assertRaisesRegex(ValueError, "Cannot read local manifest.json.*toy"):
+            support.download_dataset("alias", "/data", self.root)
+        self.assertEqual((self.root / "manifest.json").read_text(), "{")
+
+    def test_cut_saved_file_names_only_its_own_folder_and_stays_in_place(self):
+        articles = self.root / "articles.jsonl"
+        articles.write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "Article file size differs.*toy") as error:
+            support.download_dataset("alias", "/data", self.root)
+        self.assertNotIn(self.temporary.name, str(error.exception))
+        self.assertEqual(articles.read_bytes(), b"changed")
+
     def test_all_pairs_is_bounded(self):
         with self.assertRaisesRegex(ValueError, "limited"):
             support.exact_pairs([{}] * 31, lambda x, k: set(), lambda a, b: 0)
@@ -195,6 +209,46 @@ class TransportChecks(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "path") as error:
                 support._fetch_file(command, Path(tmp) / "result", 10, 10)
             self.assertNotIn("private detail", str(error.exception))
+
+    def download_replies(self, folder, manifest, articles):
+        # Real subprocess output exercises the byte limit, even for one extra newline.
+        commands = [[sys.executable, "-c", f"import sys; sys.stdout.buffer.write({data!r})"]
+                    for data in (manifest, articles)]
+        with patch.object(support, "ssh_command", side_effect=commands), \
+                patch.object(support.shutil, "which", return_value="ssh"):
+            return support.download_dataset("alias", "/data", folder)
+
+    def test_failed_downloads_give_recovery_steps_and_leave_no_saved_copy(self):
+        fixture = Path(__file__).parent / "fixtures/toy"
+        manifest = (fixture / "manifest.json").read_bytes()
+        articles = (fixture / "articles.jsonl").read_bytes()
+        cases = [
+            (b"private greeting\n" + manifest, articles, "downloaded manifest.*whoami"),
+            (b"\n" + manifest, b"\n" + articles, "byte limit.*whoami"),
+            (manifest, b"extra" + articles, "byte limit.*whoami"),
+            (manifest[:50], articles, "downloaded manifest.*again"),
+            (b"", articles, "downloaded manifest.*again"),
+            (b"[]", articles, "downloaded manifest.*again"),
+            (manifest, articles[:-1], "stopped early.*again"),
+            (manifest, b"x" + articles[1:], "Download failed verification"),
+        ]
+        for recipe, data, message in cases:
+            with self.subTest(message=message), tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp) / "cache"
+                with self.assertRaisesRegex(ValueError, message) as error:
+                    self.download_replies(folder, recipe, data)
+                self.assertNotIn("private greeting", str(error.exception))
+                self.assertEqual(list(Path(tmp).iterdir()), [])
+                _, records = self.download_replies(folder, manifest, articles)
+                self.assertEqual(len(records), 4)
+
+    def test_valid_json_whitespace_in_the_manifest_is_preserved(self):
+        fixture = Path(__file__).parent / "fixtures/toy"
+        manifest = b"\n  " + (fixture / "manifest.json").read_bytes()
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "cache"
+            self.download_replies(folder, manifest, (fixture / "articles.jsonl").read_bytes())
+            self.assertEqual((folder / "manifest.json").read_bytes(), manifest)
 
     def test_failed_transfer_leaves_no_final_cache(self):
         with tempfile.TemporaryDirectory() as tmp:
