@@ -24,6 +24,35 @@ burst = module('hadoop_burst')
 probe = module('memory_probe')
 
 
+class EvidenceTests(unittest.TestCase):
+    """Public table rows agree with historical evidence and new probes supply their own metadata."""
+
+    def test_public_table_rows(self):
+        readme = (Path(__file__).resolve().parents[1] / 'README.md').read_text()
+        rows = list(module('result_tables').rows())
+        self.assertEqual(len(rows), 11)
+        for row in rows:
+            self.assertIn(row, readme)
+
+    def test_probe_version_and_interval_come_from_log(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            sample = dict(MemAvailable=5 * 1024**3, SwapTotal=0, SwapFree=0)
+            case = dict(mode='exact-set', cap_mib=128, service_properties='Result=oom-kill',
+                        host_samples=[sample])
+            (root / 'study.json').write_text(json.dumps(dict(cases=[case], before=sample)))
+            record = dict(kind='checkpoint', python='3.12.1', checkpoint=10000, records=20000,
+                          peak_rss_kib=42, memory_peak_bytes=42, elapsed_seconds=1,
+                          input_payload_bytes=640000, memory_current_bytes=42)
+            (root / '0-exact-set-128.log').write_text(json.dumps(record))
+            script = Path(burst.__file__).with_name('summarize_memory.py')
+            subprocess.run([os.sys.executable, str(script), directory, '--output', str(root / 'report.json')],
+                           capture_output=True, check=True)
+            summary = json.loads((root / 'report.json').read_text())
+            self.assertEqual(summary['python'], '3.12.1')
+            self.assertEqual(summary['cases'][0]['next_checkpoint_records'], 30000)
+
+
 class ExperimentSafetyTests(unittest.TestCase):
     """Experiments reject unsafe paths/caps and validate complete register evidence."""
 

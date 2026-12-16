@@ -138,8 +138,8 @@ unauthenticated connections, and the controller reset them. This is a limit of
 the sign-in path, not of Hadoop.
 
 **15 each.** All 30 applications reached YARN. The 30 job clients ran on the
-controller, and its available memory fell from about 3.4 GB to about 0.35 GB
-in about 45 seconds. Swap went into use and the load average reached about 30.
+controller. Available memory fell from 5,534 MB at 15:51:01 through
+3,454 MB at 15:51:18 to 351 MB at 15:52:04, a 63-second interval. Swap went into use and the load average reached about 30.
 Both launchers' RAM guards fired. Account A's first cancel missed application
 IDs that arrived late; a second pass cancelled its 14 unfinished applications.
 Account B's launcher aborted but its cleanup failed: its 15
@@ -172,6 +172,54 @@ Estimated from the first two measurements, not measured:
 The estimate comes from one round of one small job type. The clients did not
 all start at the same instant, and other processes on the controller change
 the starting point. It is not a tested threshold.
+
+## Rebuild the tables and trace the evidence
+
+Run `python3 week-09/scripts/result_tables.py` from the repo root. It reads
+the public results and prints the numeric rows of the memory, single-account
+and two-account tables in order. This checks the recorded measurements
+without resubmitting any jobs.
+
+- The offline generator below reproduces [input-manifest.json](results/input-manifest.json).
+- Each run of `summarize_memory.py` below consumes a private study and its
+  probe logs. The two runs produced [memory-summary.json](results/memory-summary.json)
+  and [memory-repeat-summary.json](results/memory-repeat-summary.json) with
+  [first](results/memory-summary-points.csv) and
+  [repeat](results/memory-repeat-summary-points.csv) checkpoint series.
+- [hadoop-summary.json](results/hadoop-summary.json) and
+  [interactive-recovery-summary.json](results/interactive-recovery-summary.json)
+  came from private stage folders. To summarize new stages for **one account**
+  use the command below, replacing the example folder names. Each needs a
+  manifest. Logs and observations supply counters and sampled states. Missing
+  evidence is left blank or `null`. Current reports add timing and abort
+  metadata to the historical format.
+
+```bash
+python3 week-09/scripts/summarize_hadoop.py runtime/one runtime/two runtime/four \
+  --output runtime/hadoop-summary.json
+```
+
+The remaining historical records required manual assembly. Private logs
+are outside Git, so these files cannot be regenerated from scratch here.
+
+- [joint-session-summary.json](results/joint-session-summary.json) combines
+  both students' manifests, register comparisons and ResourceManager snapshots.
+  Summarize each account separately. Match rounds by agreed UTC start and
+  stage, reconcile application IDs against YARN and count terminal states
+  separately from verified outputs. Preserve interrupted attempts. Never add
+  two independently sampled concurrency peaks.
+- [fifteen-each-applications.json](results/fifteen-each-applications.json)
+  records per-application ResourceManager timestamps relative to the planned
+  start, with account labels replacing identities.
+- [controller-memory-fifteen-each.txt](results/controller-memory-fifteen-each.txt)
+  is the sanitized series of available RAM, swap and load samples taken about
+  every five seconds.
+- [final-health.json](results/final-health.json) records November 10 checks
+  of YARN nodes and applications, HDFS reports and experiment-path fsck,
+  worker services and swap. The November 11 snapshot is in the joint summary.
+
+Keep raw logs, usernames, hosts and paths in ignored local storage.
+Inspect summaries for private details before sharing.
 
 ## Running the memory study
 
