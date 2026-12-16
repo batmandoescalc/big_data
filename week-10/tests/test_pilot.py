@@ -71,3 +71,38 @@ class PilotTest(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(message, result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
+
+    def test_health_requires_public_folders_and_rejects_failed_commands(self):
+        script = SCRIPTS / "hadoop/pilot.sh"
+        helpers = script.read_text().split("source /etc/profile.d/hadoop.sh")[0]
+        commands = r"""
+yarn() {
+  if [[ $1 == node ]]; then printf 'a RUNNING\nb RUNNING\nc RUNNING\n'
+  else echo 'Total number of applications running:0'; fi
+}
+hdfs() {
+  case "$1 $2" in
+    "dfsadmin -report") printf 'Missing blocks: 0\nBlocks with corrupt replicas: 0\nDFS Remaining: 2000000000\n' ;;
+    "dfs -ls") printf '/datasets\n/user\n'; [[ $MODE == missing ]] || echo /results ;;
+    "dfs -test") return 0 ;;
+    "fsck /user") echo 'Permission denied'; return 1 ;;
+    "fsck /datasets") echo 'Path is HEALTHY' ;;
+    "fsck /results")
+      case $MODE in
+        timeout) echo 'Connection refused'; return 1 ;;
+        denied) echo 'Permission denied'; return 1 ;;
+        stale) echo 'Path is HEALTHY'; return 1 ;;
+        *) echo 'Path is HEALTHY' ;;
+      esac ;;
+    *) return 2 ;;
+  esac
+}
+step=2
+look
+summary "$facts"
+"""
+        for mode in ("ok", "timeout", "missing", "denied", "stale"):
+            with self.subTest(mode=mode):
+                result = subprocess.run(["bash", "-c", helpers + commands, str(script)],
+                                        env=dict(os.environ, MODE=mode), capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0 if mode == "ok" else 1, result.stdout)

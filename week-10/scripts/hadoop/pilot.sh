@@ -44,9 +44,9 @@ summary() {
 # The values in brackets were read on 2026-11-30 (pull request #31).
 look() {
   local report nodes apps workers running missing corrupt under free
-  report="$(hdfs dfsadmin -report 2>&1)"
-  nodes="$(yarn node -list 2>&1)"
-  apps="$(yarn application -list 2>&1)"
+  report="$(hdfs dfsadmin -report 2>&1)" || { echo "FAIL  hdfs dfsadmin -report"; exit 1; }
+  nodes="$(yarn node -list 2>&1)" || { echo "FAIL  yarn node -list"; exit 1; }
+  apps="$(yarn application -list 2>&1)" || { echo "FAIL  yarn application -list"; exit 1; }
   printf '%s\n' "$report" "$nodes" "$apps"
   echo
 
@@ -67,23 +67,33 @@ look() {
 
   # The totals above can read 0 while a block is lost, so ask fsck too. It stops
   # at the first private folder, hence one run per top-level folder.
-  local folder result healthy=0 damaged=0 unreadable=0
-  for folder in $(hdfs dfs -ls -C / 2>/dev/null); do
-    result="$(hdfs fsck "$folder" 2>&1)"
+  local folders folder result status healthy=0 damaged=0 unreadable=0 datasets=no results=no
+  folders="$(hdfs dfs -ls -C /)" || { echo "FAIL  cannot list HDFS root"; exit 1; }
+  while IFS= read -r folder; do
+    [[ -n "$folder" ]] || continue
+    status=0
+    result="$(hdfs fsck "$folder" 2>&1)" || status=$?
     if grep -qE ': (MISSING|CORRUPT) |is CORRUPT$' <<< "$result"; then
       damaged=$((damaged + 1))
       echo "fsck $folder: DAMAGED"
-      grep -E ': (MISSING|CORRUPT) ' <<< "$result" | head -n 20
-    elif grep -q 'is HEALTHY$' <<< "$result"; then
+    elif [[ $status == 0 ]] && grep -q 'is HEALTHY$' <<< "$result"; then
       healthy=$((healthy + 1))
+      case "$folder" in
+        /datasets) datasets=yes ;;
+        /results) results=yes ;;
+      esac
       echo "fsck $folder: healthy"
-    else
+    elif [[ "$folder" == /tmp || "$folder" == /user ]] &&
+         grep -qiE 'Permission denied|AccessControlException' <<< "$result"; then
       unreadable=$((unreadable + 1))
-      echo "fsck $folder: could not read all of it"
+      echo "fsck $folder: private paths excluded"
+    else
+      echo "FAIL  fsck $folder did not establish health"
+      failures=$((failures + 1))
     fi
-  done
-  check "fsck finds no damaged folder" "$healthy healthy, $damaged damaged, $unreadable not fully readable" \
-    [ "$damaged" = 0 -a "$healthy" -gt 0 ]
+  done <<< "$folders"
+  check "fsck covers /datasets and /results without damage" "$healthy healthy, $damaged damaged, $unreadable private" \
+    [ "$damaged" = 0 -a "$datasets" = yes -a "$results" = yes ]
   check "HDFS free space [2.90 TiB]" "$free" [ "${free%% *}" -gt 1000000000 ]
   check "Your HDFS home exists" "$(hdfs dfs -test -d . && echo yes)" hdfs dfs -test -d .
   echo "INFO  Under-replicated blocks [80]: ${under:-could not read}"
