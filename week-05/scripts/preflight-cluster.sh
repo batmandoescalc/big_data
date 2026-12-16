@@ -2,8 +2,8 @@
 # Read-only safety checks required before staging large Week 5 inputs.
 set -euo pipefail
 
-required_logical_bytes=${1:-128849018880} # 120 GiB, all nested samples plus margin
-[[ "$required_logical_bytes" =~ ^[0-9]+$ ]] || {
+required_logical_bytes=${1:?Pass total logical input bytes}
+[[ "$required_logical_bytes" =~ ^[1-9][0-9]*$ ]] || {
   echo "Required logical bytes must be an integer" >&2
   exit 2
 }
@@ -20,7 +20,7 @@ hdfs dfs -df / >"$temporary/df.txt"
 
 live_datanodes=$(awk '/^Live datanodes \(/ {gsub(/[^0-9]/, "", $3); print $3; exit}' "$temporary/hdfs-report.txt")
 yarn_nodes=$(awk -F: '/Total Nodes:/ {gsub(/[[:space:]]/, "", $2); print $2; exit}' "$temporary/yarn-nodes.txt")
-available_bytes=$(awk 'NR > 1 && $2 ~ /^[0-9]+$/ {value=$4} END {print value}' "$temporary/df.txt")
+available_bytes=$(awk 'NR > 1 && $2 ~ /^[1-9][0-9]*$/ {value=$4} END {print value}' "$temporary/df.txt")
 replication=$(hdfs getconf -confKey dfs.replication)
 
 [[ "$live_datanodes" == "3" ]] || { echo "Expected 3 live HDFS workers, found ${live_datanodes:-unknown}" >&2; exit 1; }
