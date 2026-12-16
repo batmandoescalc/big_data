@@ -83,6 +83,9 @@ def main(argv=None):
         digest = manifest["articles_sha256"]
         print(f"{name}  |  {len(articles)} articles  |  {size} bytes")
         print("SHA-256", digest)
+        stats = manifest.get("build_stats")
+        if isinstance(stats, dict) and stats.get("target_reached") is True:
+            print("SIZE LIMIT: the next article did not fit. Check that the titles below cover your lesson.")
         print("Titles used in the notebook")
         for row in articles[:MAX_EXACT_ARTICLES]:
             print("  ", row["title"])

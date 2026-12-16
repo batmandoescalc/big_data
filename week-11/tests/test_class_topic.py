@@ -71,6 +71,15 @@ class ClassTopicTests(unittest.TestCase):
         self.assertIn(recipe.stem, message.getvalue())
         self.run_command.assert_not_called()
 
+    def test_review_flags_a_collection_stopped_by_its_byte_limit(self):
+        for stopped in (False, True):
+            with self.subTest(stopped=stopped):
+                self.recipe.write_text(json.dumps({**self.m, "build_stats": {"target_reached": stopped}}))
+                output = self.invoke("review", self.folder)
+                self.assertEqual("SIZE LIMIT" in output, stopped)
+                self.assertIn("Park", output)
+        self.run_command.assert_not_called()
+
     def test_settings_refuse_a_manifest_the_class_cannot_use(self):
         for field, value in (("fixture", True), ("article_count", 1),
                              ("actual_bytes", 64 * 1024 * 1024 + 1), ("schema_version", 2)):

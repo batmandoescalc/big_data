@@ -305,7 +305,7 @@ def build(client, topic, seed, target_bytes, max_depth):
                               "record_sha256": sha256_hex(line)})
             if full:
                 break
-        print("depth {}: {} categories, {} articles, {} bytes, {} requests".format(
+        print("Depth {}  |  Categories: {}  |  Articles: {}  |  Bytes: {}  |  Requests: {}".format(
             depth, n_categories, len(pages), total, client.requests), file=sys.stderr, flush=True)
         if full:
             break
@@ -364,7 +364,8 @@ def command_build(args):
     if not pages and not stats["target_reached"]:
         sys.exit(f"No usable articles in {seed}. Check the category name and search depth.")
     if not pages:
-        sys.exit("no article fits in {} bytes; nothing written".format(args.target_bytes))
+        sys.exit(f"no article fits in {args.target_bytes} bytes. Nothing written. "
+                 "Increase --target-bytes to fit the first article.")
     data = b"".join(lines)
     digest, size = sha256_hex(data), len(data)
     write_articles(out, data)
@@ -398,6 +399,10 @@ def command_build(args):
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(json.dumps({k: manifest[k] for k in ("dataset_id", "article_count", "actual_bytes", "articles_sha256")}))
     print(json.dumps(manifest["build_stats"]))
+    if stats["target_reached"]:
+        print(f"SIZE LIMIT: saved {len(pages)} of {stats['candidates_seen']} candidate pages "
+              "seen so far. The next article did not fit. To include more, increase --target-bytes "
+              "and build in a new folder.", file=sys.stderr)
 
 
 def command_survey(args):
@@ -437,6 +442,14 @@ def command_rebuild(args):
                       "wall_seconds": round(elapsed, 1), "match": True}))
 
 
+def topic_label(value):
+    """Check the class publisher's label format before requesting any articles."""
+    if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", value):
+        raise argparse.ArgumentTypeError(
+            "use lowercase letters and digits, with single hyphens between words, as in graph-theory")
+    return value
+
+
 def request_rate(value):
     rate = float(value)
     if not math.isfinite(rate) or rate <= 0:
@@ -453,7 +466,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     b = sub.add_parser("build", parents=[common], help="select articles from a category tree")
-    b.add_argument("--topic", required=True, help="short dataset topic id, e.g. sorting-algorithms")
+    b.add_argument("--topic", type=topic_label, required=True, help="short dataset topic id, e.g. sorting-algorithms")
     b.add_argument("--category", required=True, help="seed category, e.g. 'Sorting algorithms'")
     b.add_argument("--target-bytes", type=int, required=True, help="maximum size of articles.jsonl")
     b.add_argument("--max-depth", type=int, default=3, help="deepest subcategory level to walk")

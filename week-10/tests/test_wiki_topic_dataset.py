@@ -195,10 +195,42 @@ class ContractAndRebuildTest(unittest.TestCase):
         self.assertFalse((self.tmp / "empty").exists())
 
     def test_target_too_small_writes_nothing(self):
-        with self.assertRaisesRegex(SystemExit, "no article fits"):
+        with self.assertRaisesRegex(SystemExit, "no article fits.*--target-bytes"):
             run_cli(["build", "--topic", "sorting", "--category", "Sorting algorithms",
                      "--target-bytes", "10", "--out", str(self.tmp / "tiny"), "--cache", ""])
         self.assertFalse((self.tmp / "tiny").exists())
+
+    def test_build_reports_a_cutoff_but_keeps_stdout_as_two_json_records(self):
+        size = len(self.data)
+        # One of six candidate pages is empty after cleaning. Five articles fit exactly.
+        for limit, count in ((size, 5), (size - 1, 4)):
+            with self.subTest(limit=limit):
+                messages = io.StringIO()
+                with contextlib.redirect_stderr(messages):
+                    output = run_cli(["build", "--topic", "sorting", "--category", SEED,
+                                      "--target-bytes", str(limit), "--out", str(self.tmp / str(limit)),
+                                      "--cache", ""])
+                summary, stats = map(json.loads, output.splitlines())
+                self.assertEqual(summary["article_count"], count)
+                self.assertEqual(stats["target_reached"], limit < size)
+                if limit == size:
+                    self.assertNotIn("SIZE LIMIT", messages.getvalue())
+                else:
+                    self.assertIn("SIZE LIMIT: saved 4 of 6 candidate pages", messages.getvalue())
+                    self.assertIn("--target-bytes", messages.getvalue())
+                    self.assertIn("new folder", messages.getvalue())
+
+    def test_unpublishable_label_fails_before_a_download(self):
+        for label in ("Bad_Name", "graph theory", "a--b", "-a", "a-", ""):
+            with self.subTest(label=label), mock.patch.object(wtd, "Client") as client:
+                errors = io.StringIO()
+                with contextlib.redirect_stderr(errors), self.assertRaises(SystemExit):
+                    wtd.main(["build", "--topic=" + label, "--category", SEED,
+                              "--target-bytes", "100", "--out", str(self.tmp / "bad")])
+                client.assert_not_called()
+                self.assertIn("lowercase letters", errors.getvalue())
+                self.assertIn("graph-theory", errors.getvalue())
+                self.assertFalse((self.tmp / "bad").exists())
 
     def test_unknown_schema_is_refused(self):
         with self.assertRaises(SystemExit):

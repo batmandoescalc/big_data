@@ -41,19 +41,26 @@ mkdir -p data/week-10
 out=$(mktemp -d data/week-10/topic.XXXXXXXX)
 python3 week-10/scripts/wiki_topic_dataset.py build \
   --topic sorting-algorithms --category 'Sorting algorithms' \
-  --max-depth 0 --target-bytes 262144 --cache "$out-cache" --out "$out"
+  --max-depth 0 --target-bytes 4194304 --cache "$out-cache" --out "$out"
 ```
 
-![Terminal running the builder. One sorting run collected 34 articles, 249025 bytes, in two requests.](images/week-10-sorting-build.png)
+![The sorting command and its first output line showing 48 articles, 325714 bytes and two requests.](images/week-10-sorting-build.png)
 
-One run collected **34 articles in 249,025 bytes**. Wikipedia changes.
-Use the counts and fingerprint from your own run.
+One run collected **48 articles in 325,714 bytes**. Two lines of JSON follow
+the summary with the version, fingerprint and build details. Wikipedia
+changes, so use the numbers from your own run.
 
 - Depth `0` visits this category. Depth `1` includes its immediate subcategories.
-- The size is a ceiling. The builder stops before the next whole article
-  would exceed it.
+- `4194304` gives the article file up to 4 MiB. The notebook accepts up to
+  64 MiB and compares only the first 30 articles.
 - `$out` names your new folder. Run `echo "$out"` and save the printed path.
   If you reconnect, restore it with `out='YOUR_SAVED_PATH'` in the repository root.
+
+**If you see `SIZE LIMIT`**, the next article did not fit. We tried the same
+pages with a 256 KiB limit and saved 34 of 48. The candidate count covers
+pages found so far, including any that have no usable text. Review what
+you have or repeat Step 2 in a new folder with a larger `--target-bytes`,
+such as `8388608` (8 MiB).
 
 ## Step 3. Review what the class will read
 
@@ -62,7 +69,7 @@ python3 week-11/scripts/class_topic.py review "$out"
 ```
 
 Look for a dataset ID, article count, actual bytes, a SHA-256 fingerprint
-and the first 30 titles. These are the titles the notebook will compare.
+and up to 30 titles. These are the articles the notebook will compare.
 The [review command](../../week-11/scripts/class_topic.py) runs the same
 file checks as the student notebook. It makes no cluster changes.
 
