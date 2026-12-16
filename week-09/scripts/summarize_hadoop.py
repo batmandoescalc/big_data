@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Summarize private stage manifests without usernames, hosts or HDFS paths."""
 import argparse
+from itertools import groupby
 import json
 from pathlib import Path
 import re
@@ -20,16 +21,17 @@ def main():
         manifest = json.loads((folder / 'manifest.json').read_text())
         rows = []
         ids = {r['application_id'] for r in manifest['jobs'] if r.get('application_id')}
-        states = {}
-        max_running = max_accepted = 0
+        max_running = max_accepted = None
         snapshots = folder / 'observations.jsonl'
-        observations = [json.loads(line) for line in snapshots.read_text().splitlines()] if snapshots.exists() else []
-        for observation in observations:
-            app = observation.get('app', {})
-            if app.get('id') in ids:
-                states[app['id']] = app['state']
-                max_running = max(max_running, sum(v == 'RUNNING' for v in states.values()))
-                max_accepted = max(max_accepted, sum(v == 'ACCEPTED' for v in states.values()))
+        if snapshots.exists():
+            with snapshots.open() as stream:
+                # The launcher stamps every application in one poll with the same time.
+                for _, poll in groupby(map(json.loads, stream), key=lambda entry: entry['time']):
+                    states = {app['id']: app['state'] for entry in poll
+                              if (app := entry.get('app', {})).get('id') in ids}
+                    if states:
+                        max_running = max(max_running or 0, sum(v == 'RUNNING' for v in states.values()))
+                        max_accepted = max(max_accepted or 0, sum(v == 'ACCEPTED' for v in states.values()))
         for row in manifest['jobs']:
             path = folder / f'job-{row["index"]}.log'
             log = path.read_text() if path.exists() else ''
@@ -61,8 +63,8 @@ def main():
             submitted_spread_seconds=max(submissions) - min(submissions) if complete else None,
             total_stage_seconds=max(finishes) - min(submissions) if complete and len(finishes) == len(rows) else None,
             median_client_turnaround_seconds=statistics.median(durations) if complete and len(durations) == len(rows) else None,
-            max_observed_running=max_running if states else None,
-            max_observed_accepted=max_accepted if states else None,
+            max_observed_running=max_running,
+            max_observed_accepted=max_accepted,
             successful_outputs=sum(r['registers_match'] is True for r in rows), applications=rows))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + '\n')

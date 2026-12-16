@@ -443,6 +443,22 @@ class SingleConnectionBatchTests(unittest.TestCase):
             self.assertNotIn('submitted_epoch', manifest['jobs'][0])
             self.assertNotIn('client_finished_epoch', manifest['jobs'][0])
 
+    def test_peaks_use_whole_polls(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            folder = root / 'evidence'
+            folder.mkdir()
+            jobs = [dict(index=i, application_id=name) for i, name in enumerate('ABC')]
+            (folder / 'manifest.json').write_text(json.dumps(dict(jobs=jobs)))
+            observations = [(1, 'A', 'RUNNING'), (1, 'B', 'ACCEPTED'),
+                            (2, 'C', 'ACCEPTED'), (2, 'B', 'RUNNING'), (2, 'A', 'FINISHED')]
+            (folder / 'observations.jsonl').write_text('\n'.join(
+                json.dumps(dict(time=t, app=dict(id=name, state=state)))
+                for t, name, state in observations))
+            stage = self.summarize(root)
+            self.assertEqual(stage['max_observed_running'], 1)
+            self.assertEqual(stage['max_observed_accepted'], 1)
+
     def test_per_client_controller_times_survive_summary(self):
         lines = ['JOB1 BURST_START 101.25\n', 'JOB0 BURST_START 101.0\n',
                  'JOB0 BURST_END 104.0\n', 'JOB0 BURST_EXIT 0\n',
